@@ -7,6 +7,8 @@ import { listHotels } from "@/lib/discovery/catalog";
 import { isLocale } from "@/lib/i18n";
 import styles from "@/components/discovery/discovery.module.css";
 
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
   title: "Découvrir Aqua Hotel",
   description: "Découvrez Aqua Hotel et préparez votre demande de séjour.",

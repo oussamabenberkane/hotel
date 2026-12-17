@@ -9,6 +9,8 @@ import { getHotel } from "@/lib/discovery/catalog";
 import { isLocale } from "@/lib/i18n";
 import styles from "@/components/discovery/discovery.module.css";
 
+export const dynamic = "force-dynamic";
+
 type Props = { params: Promise<{ locale: string; slug: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
