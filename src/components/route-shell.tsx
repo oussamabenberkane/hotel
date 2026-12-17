@@ -1,0 +1,4 @@
+import Link from "next/link";
+import { ArrowLeft, ArrowUpRight } from "lucide-react";
+import { copy, type Locale } from "@/lib/i18n";
+export function RouteShell({ locale, kind, query }: { locale: Locale; kind: "explore" | "stay" | "operations"; query?: string }) { const t = copy[locale]; const title = kind === "explore" ? t.explore : kind === "stay" ? t.guest : t.hotels; return <main className={`route-shell route-${kind}`}><div><span className="route-symbol">✳</span><p className="section-kicker">Aqua Hotel / {title}</p><h1>{title}</h1>{query && <p className="query-note">Recherche : « {query} »</p>}<p className="route-message">{t.routeSoon}</p><p className="route-detail">{t.routeText}</p><Link href={`/${locale}`}><ArrowLeft size={17}/>{t.back}</Link></div><div className="route-graphic" aria-hidden="true"><span>A</span><ArrowUpRight size={75}/></div></main>; }
