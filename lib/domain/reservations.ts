@@ -713,14 +713,17 @@ export async function moveRoom(
 
 export type StaffReservationInput = Pick<
   BookingData,
-  "fullName" | "email" | "phone" | "checkIn" | "checkOut" | "adults" | "children"
+  "fullName" | "phone" | "checkIn" | "checkOut" | "adults" | "children"
 > & {
+  /** Optional for staff: stored as "" and notify() skips the guest. */
+  email?: string | undefined;
   message?: string | undefined;
-  roomTypeId: string;
+  /** Required unless `status` is 'pending'. */
+  roomTypeId?: string | undefined;
   roomsCount?: number;
   source: Exclude<ReservationSource, "web">;
-  /** 'confirmed' (phone) or 'checked_in' (walk-in, rooms are mandatory). */
-  status: "confirmed" | "checked_in";
+  /** 'pending' (left to confirm later), 'confirmed' (phone) or 'checked_in' (walk-in, rooms are mandatory). */
+  status: "pending" | "confirmed" | "checked_in";
   roomIds?: string[];
   autoAssign?: boolean;
   quotedTotalDzd?: number;
@@ -745,10 +748,45 @@ export async function createReservationByStaff(
       "Attribuez les chambres pour enregistrer l’arrivée.",
     );
   }
+  if (input.status !== "pending" && !input.roomTypeId) {
+    throw new DomainError("MISSING_ROOM_TYPE", "Choisissez un type de chambre.");
+  }
   const db = getDb();
   const created = await guardRoomConflict(() =>
     db.transaction(async (tx) => {
-      const type = await lockRoomType(tx, input.roomTypeId);
+      if (input.status === "pending") {
+        // A pending request holds nothing: no availability check until it is confirmed.
+        const reference = await nextReference(tx, "AQH");
+        const [row] = await tx
+          .insert(reservations)
+          .values({
+            reference,
+            status: "pending",
+            source: input.source,
+            fullName: input.fullName,
+            email: input.email ?? "",
+            phone: input.phone,
+            checkIn: input.checkIn,
+            checkOut: input.checkOut,
+            adults: input.adults,
+            children: input.children,
+            roomTypeId: input.roomTypeId ?? null,
+            roomsCount,
+            message: input.message ?? null,
+            handledBy: actor.id,
+          })
+          .returning();
+        if (!row) throw new Error("Insert returned no row");
+        await logEvent(tx, {
+          reservationId: row.id,
+          actorUserId: actor.id,
+          type: "created",
+          toStatus: "pending",
+          note: `source: ${input.source}`,
+        });
+        return row;
+      }
+      const type = await lockRoomType(tx, input.roomTypeId as string);
       if (!type.isActive) {
         throw new DomainError("NO_AVAILABILITY", "Ce type de chambre n’est plus proposé.");
       }
@@ -767,7 +805,7 @@ export async function createReservationByStaff(
           status: input.status,
           source: input.source,
           fullName: input.fullName,
-          email: input.email,
+          email: input.email ?? "",
           phone: input.phone,
           checkIn: input.checkIn,
           checkOut: input.checkOut,

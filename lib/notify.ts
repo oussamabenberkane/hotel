@@ -42,7 +42,13 @@ export const notify: Notifier = async (event) => {
     hotelEmail: process.env.NOTIFY_EMAIL?.trim() || site.contact.email,
     baseUrl: site.url,
   });
-  const results = await Promise.allSettled(messages.map((m) => sendEmail(m, apiKey, from)));
+  // Staff-created reservations may have no e-mail: skip those messages and say so.
+  const deliverable = messages.filter((m) => m.to.trim() !== "");
+  if (deliverable.length < messages.length) {
+    console.info(`[notify] ${event.type} ${reference}: guest has no e-mail, message skipped`);
+  }
+  if (deliverable.length === 0) return;
+  const results = await Promise.allSettled(deliverable.map((m) => sendEmail(m, apiKey, from)));
   const failed = results.filter((r) => r.status === "rejected");
   if (failed.length > 0) {
     throw new Error(

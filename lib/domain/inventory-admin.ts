@@ -6,6 +6,7 @@ import {
   reservations,
   roomTypes,
   rooms,
+  settingsAudit,
   type Room,
   type RoomStatus,
   type RoomType,
@@ -16,6 +17,7 @@ import type {
   updateRoomSchema,
   updateRoomTypeSchema,
 } from "@/lib/validation/admin";
+import type { Actor } from "./actor";
 import { DomainError, pgErrorCode } from "./errors";
 
 /** Inventory management. Callers authorize (owner for types and rooms, staff for room status). Nothing is deleted: deactivate instead. */
@@ -70,19 +72,34 @@ export function createRoomType(input: z.input<typeof roomTypeSchema>): Promise<R
   }, "Ce slug existe déjà.");
 }
 
+/** A price change writes a settings_audit row (key "room_type.price:<slug>") in the same transaction. */
 export function updateRoomType(
   id: string,
   patch: z.input<typeof updateRoomTypeSchema>["patch"],
+  actor?: Actor,
 ): Promise<RoomType> {
-  return unique(async () => {
-    const [row] = await getDb()
-      .update(roomTypes)
-      .set({ ...patch, updatedAt: new Date() })
-      .where(eq(roomTypes.id, id))
-      .returning();
-    if (!row) throw new DomainError("NOT_FOUND", "Type de chambre introuvable.");
-    return row;
-  }, "Ce slug existe déjà.");
+  return unique(
+    () =>
+      getDb().transaction(async (tx) => {
+        const [before] = await tx.select().from(roomTypes).where(eq(roomTypes.id, id));
+        const [row] = await tx
+          .update(roomTypes)
+          .set({ ...patch, updatedAt: new Date() })
+          .where(eq(roomTypes.id, id))
+          .returning();
+        if (!row || !before) throw new DomainError("NOT_FOUND", "Type de chambre introuvable.");
+        if (actor && before.basePriceDzd !== row.basePriceDzd) {
+          await tx.insert(settingsAudit).values({
+            key: `room_type.price:${row.slug}`,
+            oldValue: before.basePriceDzd,
+            newValue: row.basePriceDzd,
+            actorUserId: actor.id,
+          });
+        }
+        return row;
+      }),
+    "Ce slug existe déjà.",
+  );
 }
 
 export function createRoom(input: z.input<typeof roomSchema>): Promise<Room> {

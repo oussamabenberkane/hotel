@@ -1,5 +1,6 @@
 import nextEnv from "@next/env";
 import { fileURLToPath } from "node:url";
+import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
 
 nextEnv.loadEnvConfig(process.cwd());
@@ -12,6 +13,16 @@ export default defineConfig({
       {
         resolve: { alias },
         test: { name: "unit", include: ["tests/unit/**/*.test.ts"], environment: "node" },
+      },
+      {
+        plugins: [react()],
+        resolve: { alias },
+        test: {
+          name: "components",
+          include: ["tests/components/**/*.test.tsx"],
+          environment: "jsdom",
+          setupFiles: ["tests/components/setup.tsx"],
+        },
       },
       {
         resolve: { alias },

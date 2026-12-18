@@ -1,3 +1,4 @@
+import { randomInt } from "node:crypto";
 import { and, eq, ne } from "drizzle-orm";
 import { z } from "zod";
 import { getAuth } from "@/lib/auth";
@@ -6,7 +7,18 @@ import { user, type UserRole } from "@/lib/db/schema";
 import type { Actor } from "./actor";
 import { DomainError } from "./errors";
 
-export const MIN_PASSWORD_LENGTH = 12;
+export { MIN_PASSWORD_LENGTH } from "./password-rules";
+import { MIN_PASSWORD_LENGTH } from "./password-rules";
+
+// No 0/O/1/l/I: the password is read out or typed from a screen.
+const PASSWORD_ALPHABET = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
+/** A random temporary password (16 characters, ~93 bits), shown once to the owner. */
+export function generateTemporaryPassword(length = 16): string {
+  return Array.from({ length }, () => PASSWORD_ALPHABET[randomInt(PASSWORD_ALPHABET.length)]).join(
+    "",
+  );
+}
 
 export const newStaffSchema = z.object({
   name: z.string().trim().min(2, "Indiquez un nom.").max(120),
@@ -92,4 +104,26 @@ export async function setUserActive(userId: string, isActive: boolean, actor: Ac
     const ctx = await getAuth().$context;
     await ctx.internalAdapter.deleteUserSessions(userId);
   }
+}
+
+/**
+ * Owner only: sets a new temporary password on a receptionist account and ends its
+ * open sessions. Returns the password: the caller shows it once, it is never stored in clear.
+ * Owner accounts are not reset from here.
+ */
+export async function resetStaffPassword(userId: string, actor: Actor): Promise<string> {
+  if (actor.role !== "owner") throw new DomainError("INVALID_INPUT", "Réservé au propriétaire.");
+  const [target] = await getDb().select().from(user).where(eq(user.id, userId));
+  if (!target) throw new DomainError("NOT_FOUND", "Compte introuvable.");
+  if (target.role === "owner") {
+    throw new DomainError(
+      "INVALID_INPUT",
+      "Le mot de passe d’un propriétaire se change depuis son propre compte.",
+    );
+  }
+  const password = generateTemporaryPassword();
+  const ctx = await getAuth().$context;
+  await ctx.internalAdapter.updatePassword(userId, await ctx.password.hash(password));
+  await ctx.internalAdapter.deleteUserSessions(userId);
+  return password;
 }

@@ -15,30 +15,8 @@ export class AuthzError extends Error {
   }
 }
 
-/**
- * What each role may do. Nothing is ever hard-deleted: "cancel" replaces delete.
- *  - owner: everything.
- *  - receptionist: handle reservations and day passes, change room status, add notes.
- */
-export const PERMISSIONS = {
-  "reservations.view": ["owner", "receptionist"],
-  "reservations.handle": ["owner", "receptionist"], // confirm, decline, cancel, assign rooms, check-in/out
-  "reservations.notes": ["owner", "receptionist"],
-  "daypasses.view": ["owner", "receptionist"],
-  "daypasses.handle": ["owner", "receptionist"],
-  "rooms.status": ["owner", "receptionist"],
-  "rooms.edit": ["owner"],
-  "roomTypes.edit": ["owner"],
-  "prices.edit": ["owner"],
-  "settings.edit": ["owner"],
-  "users.manage": ["owner"],
-} as const satisfies Record<string, readonly UserRole[]>;
-
-export type Permission = keyof typeof PERMISSIONS;
-
-export function can(role: UserRole, permission: Permission): boolean {
-  return (PERMISSIONS[permission] as readonly UserRole[]).includes(role);
-}
+export { PERMISSIONS, can, type Permission } from "@/lib/permissions";
+import { PERMISSIONS, type Permission } from "@/lib/permissions";
 
 /** Pure check, shared by requireRole and the tests. */
 export function authorize<U extends { role: UserRole }>(
@@ -57,4 +35,21 @@ export async function requireRole(...roles: UserRole[]): Promise<SessionUser> {
 
 export async function requirePermission(permission: Permission): Promise<SessionUser> {
   return requireRole(...PERMISSIONS[permission]);
+}
+
+/**
+ * For pages: like requirePermission, but a signed-in user without the permission is sent to
+ * the "accès réservé" screen and a visitor without a session to the login page.
+ * (Server actions keep using requirePermission: they answer with a typed result.)
+ */
+export async function requirePagePermission(permission: Permission): Promise<SessionUser> {
+  const { redirect } = await import("next/navigation");
+  try {
+    return await requirePermission(permission);
+  } catch (error) {
+    if (error instanceof AuthzError) {
+      redirect(error.code === "UNAUTHENTICATED" ? "/admin/login" : "/admin/acces-refuse");
+    }
+    throw error;
+  }
 }

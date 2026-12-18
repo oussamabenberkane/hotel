@@ -1,6 +1,11 @@
 "use server";
 
+import { z } from "zod";
 import { requirePermission } from "@/lib/authz";
+import { getDb } from "@/lib/db";
+import { DomainError } from "@/lib/domain/errors";
+import { loadAvailability } from "@/lib/domain/inventory-availability";
+import { isoDate } from "@/lib/validation/booking";
 import {
   addInternalNote,
   assignRooms,
@@ -87,5 +92,24 @@ export async function createReservationByStaffAction(input: unknown) {
     const actor = await requirePermission("reservations.handle");
     const row = await createReservationByStaff(createStaffReservationSchema.parse(input), actor);
     return { id: row.id, reference: row.reference, status: row.status };
+  });
+}
+
+const availabilityQuery = z.object({ roomTypeId: z.uuid(), checkIn: isoDate, checkOut: isoDate });
+
+/** Read-only: free rooms of a type over a date range (staff form preview). */
+export async function getAvailabilityAction(input: unknown) {
+  return runAction(async () => {
+    await requirePermission("reservations.view");
+    const q = availabilityQuery.parse(input);
+    if (q.checkOut <= q.checkIn) throw new DomainError("INVALID_INPUT", "Départ après arrivée.");
+    const a = await loadAvailability(getDb(), q.roomTypeId, q.checkIn, q.checkOut);
+    return {
+      freeUnits: a.freeUnits,
+      pendingOverlapping: a.pendingOverlapping,
+      freeRooms: a.freeRooms
+        .map((r) => ({ id: r.id, number: r.number, floor: r.floor }))
+        .toSorted((x, y) => x.number.localeCompare(y.number, "fr", { numeric: true })),
+    };
   });
 }

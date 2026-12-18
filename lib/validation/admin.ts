@@ -38,9 +38,10 @@ export const earlyCheckOutSchema = z.object({
 export const createStaffReservationSchema = z
   .object({
     source: z.enum(["phone", "walk_in"]),
-    status: z.enum(["confirmed", "checked_in"]),
+    status: z.enum(["pending", "confirmed", "checked_in"]),
     fullName: z.string().trim().min(2).max(120),
-    email: z.string().trim().max(254).email(),
+    /** Optional for staff-created reservations: stored as "" and notify() skips the guest. */
+    email: z.union([z.literal(""), z.string().trim().max(254).email()]).default(""),
     phone: z
       .string()
       .trim()
@@ -50,13 +51,18 @@ export const createStaffReservationSchema = z
     adults: z.number().int().min(1).max(10),
     children: z.number().int().min(0).max(10).default(0),
     message: z.string().trim().max(1000).optional(),
-    roomTypeId: id,
+    /** Required unless the request is left pending (the type can be chosen when confirming). */
+    roomTypeId: id.optional(),
     roomsCount: z.number().int().min(1).max(20).default(1),
     roomIds: z.array(id).max(20).optional(),
     autoAssign: z.boolean().optional(),
     quotedTotalDzd: z.number().int().min(0).max(100_000_000).optional(),
   })
-  .refine((v) => v.checkOut > v.checkIn, { path: ["checkOut"], message: "Départ après arrivée." });
+  .refine((v) => v.checkOut > v.checkIn, { path: ["checkOut"], message: "Départ après arrivée." })
+  .refine((v) => v.status === "pending" || v.roomTypeId, {
+    path: ["roomTypeId"],
+    message: "Choisissez un type de chambre.",
+  });
 export const transitionDayPassSchema = z.object({ id, to: z.enum(dayPassStatus.enumValues) });
 export const setRoomStatusSchema = z.object({ roomId: id, status: z.enum(roomStatus.enumValues) });
 

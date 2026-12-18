@@ -1,0 +1,110 @@
+import type { SVGProps } from "react";
+
+type P = SVGProps<SVGSVGElement>;
+
+function Icon({ children, ...props }: P) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width="20"
+      height="20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+      {...props}
+    >
+      {children}
+    </svg>
+  );
+}
+
+export const HomeIcon = (p: P) => (
+  <Icon {...p}>
+    <path d="M4 11.5 12 5l8 6.5M6 10v9h12v-9" />
+  </Icon>
+);
+export const InboxIcon = (p: P) => (
+  <Icon {...p}>
+    <path d="M4 13h4l1.5 2.5h5L16 13h4M4 13l2-7h12l2 7v6H4z" />
+  </Icon>
+);
+export const PlusIcon = (p: P) => (
+  <Icon {...p}>
+    <path d="M12 5v14M5 12h14" />
+  </Icon>
+);
+export const BedIcon = (p: P) => (
+  <Icon {...p}>
+    <path d="M3 18V7M3 14h18v4M21 14v-2a3 3 0 0 0-3-3h-7v5" />
+    <circle cx="7" cy="11" r="1.6" />
+  </Icon>
+);
+export const TicketIcon = (p: P) => (
+  <Icon {...p}>
+    <path d="M4 8a2 2 0 0 0 0 4v0a2 2 0 0 1 0 4v2h16v-2a2 2 0 0 1 0-4 2 2 0 0 0 0-4V6H4z" />
+    <path d="M14 6v12" strokeDasharray="2 2.5" />
+  </Icon>
+);
+export const SlidersIcon = (p: P) => (
+  <Icon {...p}>
+    <path d="M5 7h9M18 7h1M5 17h1M10 17h9M14 5v4M7 15v4" />
+  </Icon>
+);
+export const UsersIcon = (p: P) => (
+  <Icon {...p}>
+    <circle cx="9" cy="8.5" r="3" />
+    <path d="M3.5 19c.5-3 2.7-4.5 5.5-4.5s5 1.5 5.5 4.5M16 6a3 3 0 0 1 0 5.6M17.5 14.7c1.6.6 2.7 2 3 4.3" />
+  </Icon>
+);
+export const LayersIcon = (p: P) => (
+  <Icon {...p}>
+    <path d="m12 4 8.5 4.5L12 13 3.5 8.5zM3.5 12.5 12 17l8.5-4.5M3.5 16 12 20.5 20.5 16" />
+  </Icon>
+);
+export const LogoutIcon = (p: P) => (
+  <Icon {...p}>
+    <path d="M14 5H6v14h8M10 12h10M17 9l3 3-3 3" />
+  </Icon>
+);
+export const SearchIcon = (p: P) => (
+  <Icon {...p}>
+    <circle cx="11" cy="11" r="6" />
+    <path d="m20 20-4-4" />
+  </Icon>
+);
+export const CheckIcon = (p: P) => (
+  <Icon {...p}>
+    <path d="m5 12.5 4.5 4.5L19 7.5" />
+  </Icon>
+);
+export const AlertIcon = (p: P) => (
+  <Icon {...p}>
+    <path d="M12 4 2.5 20h19zM12 10v4M12 17v.2" />
+  </Icon>
+);
+export const ChevronIcon = (p: P) => (
+  <Icon {...p}>
+    <path d="m9 6 6 6-6 6" />
+  </Icon>
+);
+export const ArrowUpDownIcon = (p: P) => (
+  <Icon {...p}>
+    <path d="M8 5v14M8 5 5 8M8 5l3 3M16 19V5M16 19l-3-3M16 19l3-3" />
+  </Icon>
+);
+export const KeyIcon = (p: P) => (
+  <Icon {...p}>
+    <circle cx="8" cy="15" r="3.5" />
+    <path d="m10.5 12.5 8-8M15.5 7.5l2.5 2.5M13 10l2 2" />
+  </Icon>
+);
+export const UserIcon = (p: P) => (
+  <Icon {...p}>
+    <circle cx="12" cy="8.5" r="3.5" />
+    <path d="M5 20c.6-3.6 3.2-5.5 7-5.5s6.4 1.9 7 5.5" />
+  </Icon>
+);

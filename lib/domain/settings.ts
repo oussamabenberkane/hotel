@@ -1,8 +1,9 @@
 import { eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { site } from "@/content/site";
-import type { DbOrTx } from "@/lib/db";
-import { hotelSettings } from "@/lib/db/schema";
+import { getDb, type DbOrTx } from "@/lib/db";
+import { hotelSettings, settingsAudit } from "@/lib/db/schema";
+import type { Actor } from "./actor";
 
 const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Heure attendue : HH:MM.");
 const mmdd = z.string().regex(/^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/, "Date attendue : MM-JJ.");
@@ -84,4 +85,25 @@ export async function setSetting<K extends SettingKey>(
       set: { value: parsed, updatedAt: sql`now()` },
     });
   return parsed;
+}
+
+/**
+ * Owner-facing update: validates, stores and writes one settings_audit row (old and
+ * new value) in the same transaction. An unchanged value writes nothing.
+ */
+export async function updateSetting<K extends SettingKey>(
+  key: K,
+  value: unknown,
+  actor: Actor,
+): Promise<SettingValue<K>> {
+  return getDb().transaction(async (tx) => {
+    const before = await getSetting(tx, key);
+    const after = await setSetting(tx, key, value);
+    if (JSON.stringify(before) !== JSON.stringify(after)) {
+      await tx
+        .insert(settingsAudit)
+        .values({ key, oldValue: before, newValue: after, actorUserId: actor.id });
+    }
+    return after;
+  });
 }

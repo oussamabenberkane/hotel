@@ -1,4 +1,8 @@
 import { redirect } from "next/navigation";
+import { AdminShell } from "@/components/admin/AdminShell";
+import { getDb } from "@/lib/db";
+import { dayPassRequests, reservations } from "@/lib/db/schema";
+import { eq, sql } from "drizzle-orm";
 import { getSessionUser } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -8,6 +12,26 @@ export const dynamic = "force-dynamic";
  * checks stay in server actions / route handlers (requireRole in lib/authz.ts).
  */
 export default async function ProtectedLayout({ children }: { children: React.ReactNode }) {
-  if (!(await getSessionUser())) redirect("/admin/login");
-  return <>{children}</>;
+  const user = await getSessionUser();
+  if (!user) redirect("/admin/login");
+
+  const db = getDb();
+  const [[res], [pass]] = await Promise.all([
+    db
+      .select({ n: sql<number>`count(*)::int` })
+      .from(reservations)
+      .where(eq(reservations.status, "pending")),
+    db
+      .select({ n: sql<number>`count(*)::int` })
+      .from(dayPassRequests)
+      .where(eq(dayPassRequests.status, "pending")),
+  ]);
+  return (
+    <AdminShell
+      user={user}
+      counts={{ pendingReservations: res?.n ?? 0, pendingDayPasses: pass?.n ?? 0 }}
+    >
+      {children}
+    </AdminShell>
+  );
 }

@@ -40,11 +40,11 @@ export async function createRoomTypeAction(input: unknown) {
 
 export async function updateRoomTypeAction(input: unknown) {
   return runAction(async () => {
-    await requirePermission("roomTypes.edit");
+    const actor = await requirePermission("roomTypes.edit");
     const { id, patch } = updateRoomTypeSchema.parse(input);
     // Changing the price is a pricing change: owner-only like the rest (same permission today).
     if (patch.basePriceDzd !== undefined) await requirePermission("prices.edit");
-    const row = await updateRoomType(id, patch);
+    const row = await updateRoomType(id, patch, actor);
     revalidateTag(CATALOG_TAG, { expire: 0 });
     return { id: row.id };
   });

@@ -459,3 +459,255 @@
     animation: none;
   }
 }
+
+/*
+ * Staff area (/admin). Same lagoon palette as the landing, but quieter and denser:
+ * an abyss-blue sidebar, pale aqua canvas, white working surfaces, and status colours
+ * that are always a dot plus a word, never colour alone.
+ */
+@layer components {
+  .admin {
+    --a-canvas: #eef4f5;
+    --a-line: #d5e2e5;
+    --a-line-soft: #e4edef;
+    font-size: 0.9375rem;
+    line-height: 1.5;
+    background: var(--a-canvas);
+    color: var(--color-ink);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .admin :focus-visible {
+    outline: 2px solid var(--color-accent-600);
+    outline-offset: 2px;
+  }
+
+  .a-panel {
+    background: #fff;
+    border: 1px solid var(--a-line);
+    border-radius: 4px;
+  }
+
+  .a-input {
+    display: block;
+    width: 100%;
+    min-height: 2.5rem;
+    border: 1px solid #b9ccd1;
+    border-radius: 3px;
+    background: #fff;
+    padding: 0.4rem 0.7rem;
+    color: var(--color-ink);
+    font: inherit;
+    line-height: 1.4;
+  }
+  .a-input:hover {
+    border-color: var(--color-primary-500);
+  }
+  .a-input:focus-visible {
+    outline: 2px solid var(--color-accent-600);
+    outline-offset: 0;
+    border-color: var(--color-accent-600);
+  }
+  .a-input[aria-invalid="true"] {
+    border-color: #b42318;
+  }
+  .a-input:disabled {
+    background: #f1f6f7;
+    color: var(--color-ink-muted);
+  }
+  textarea.a-input {
+    min-height: 5rem;
+    resize: vertical;
+  }
+
+  .a-table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+  }
+  .a-table th {
+    padding: 0.6rem 0.9rem;
+    background: #f6fafa;
+    border-bottom: 1px solid var(--a-line);
+    color: var(--color-ink-muted);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .a-table td {
+    padding: 0.7rem 0.9rem;
+    border-bottom: 1px solid var(--a-line-soft);
+    vertical-align: middle;
+  }
+  .a-table tbody tr:last-child td {
+    border-bottom: 0;
+  }
+  .a-table tbody tr:hover {
+    background: #f6fbfb;
+  }
+
+  /* Status badge: tinted pill with a dot, so meaning never rests on colour alone. */
+  .a-badge {
+    --b-bg: #eef2f4;
+    --b-fg: #34505e;
+    --b-dot: #6b8290;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    border-radius: 999px;
+    background: var(--b-bg);
+    padding: 0.15rem 0.6rem 0.15rem 0.5rem;
+    color: var(--b-fg);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .a-badge::before {
+    content: "";
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 999px;
+    background: var(--b-dot);
+  }
+  .a-badge[data-tone="amber"] { --b-bg: #fdf1d3; --b-fg: #7a4d00; --b-dot: #d98e04; }
+  .a-badge[data-tone="teal"] { --b-bg: #d9f3f3; --b-fg: #0a5159; --b-dot: #1e9ba6; }
+  .a-badge[data-tone="blue"] { --b-bg: #dbe9fb; --b-fg: #123f66; --b-dot: #2f6fb8; }
+  .a-badge[data-tone="green"] { --b-bg: #dcf4e3; --b-fg: #14532d; --b-dot: #2f9e5b; }
+  .a-badge[data-tone="rose"] { --b-bg: #fde4e8; --b-fg: #8a1d3a; --b-dot: #e0486b; }
+  .a-badge[data-tone="violet"] { --b-bg: #ebe4fa; --b-fg: #4a2a8a; --b-dot: #7c5cc4; }
+  .a-badge[data-tone="slate"] { --b-bg: #e8eef0; --b-fg: #34505e; --b-dot: #7b929d; }
+
+  /* Buttons for the staff area. */
+  .a-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    min-height: 2.5rem;
+    padding: 0.4rem 1rem;
+    border: 1px solid transparent;
+    border-radius: 3px;
+    font-weight: 600;
+    font-size: 0.9375rem;
+    line-height: 1.2;
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+      background-color 0.15s ease,
+      border-color 0.15s ease,
+      color 0.15s ease;
+  }
+  .a-btn:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+  }
+  .a-btn-primary { background: var(--color-lime-400); color: var(--color-accent-900); }
+  .a-btn-primary:hover:not(:disabled) { background: var(--color-lime-500); }
+  .a-btn-secondary { background: #fff; border-color: #9bb3ba; color: var(--color-accent-800); }
+  .a-btn-secondary:hover:not(:disabled) { background: #eaf4f5; border-color: var(--color-primary-600); }
+  .a-btn-danger { background: #fff; border-color: #e3a1b0; color: #9b1c3e; }
+  .a-btn-danger:hover:not(:disabled) { background: #fde4e8; border-color: #c93b60; }
+  .a-btn-danger-solid { background: #b3264a; color: #fff; }
+  .a-btn-danger-solid:hover:not(:disabled) { background: #961c3c; }
+  .a-btn-quiet { color: var(--color-accent-700); }
+  .a-btn-quiet:hover:not(:disabled) { background: #e3eff1; }
+  .a-btn-sm { min-height: 2rem; padding: 0.25rem 0.7rem; font-size: 0.875rem; }
+
+  /* Sidebar navigation. */
+  .a-nav-link {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-height: 2.5rem;
+    padding: 0.4rem 0.75rem;
+    border-radius: 3px;
+    color: #b9d2da;
+    font-weight: 500;
+    transition: background-color 0.15s ease, color 0.15s ease;
+  }
+  .a-nav-link:hover { background: rgb(255 255 255 / 0.07); color: #fff; }
+  .a-nav-link[aria-current="page"] { background: rgb(61 182 191 / 0.16); color: #fff; }
+  .a-nav-link[aria-current="page"]::before {
+    content: "";
+    position: absolute;
+    left: -0.75rem;
+    top: 0.45rem;
+    bottom: 0.45rem;
+    width: 3px;
+    border-radius: 0 3px 3px 0;
+    background: var(--color-lime-400);
+  }
+
+  /* Water-level gauge (park capacity): the fill is the water, its top edge ripples. */
+  .a-gauge {
+    position: relative;
+    overflow: hidden;
+    background: linear-gradient(#e9f4f6, #dcecef);
+    border-radius: 4px;
+  }
+  .a-gauge-water {
+    position: absolute;
+    inset: auto 0 0 0;
+    background: linear-gradient(180deg, #3db6bf, #0b7f8c);
+    transition: height 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .a-gauge-water::before,
+  .a-gauge-water::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: -9px;
+    width: 200%;
+    height: 10px;
+    background-repeat: repeat-x;
+    background-size: 50% 100%;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 10' preserveAspectRatio='none'%3E%3Cpath d='M0 10 C20 0 40 0 60 5 S100 10 120 0 V10 Z' fill='%233db6bf'/%3E%3C/svg%3E");
+    animation: a-ripple 9s linear infinite;
+  }
+  .a-gauge-water::after {
+    top: -6px;
+    opacity: 0.55;
+    animation-duration: 14s;
+    animation-direction: reverse;
+  }
+  @keyframes a-ripple {
+    to { transform: translateX(-50%); }
+  }
+
+  /* Skeleton shimmer for loading states. */
+  .a-skel {
+    background: linear-gradient(90deg, #e3edef 25%, #eef5f6 50%, #e3edef 75%);
+    background-size: 200% 100%;
+    border-radius: 3px;
+    animation: a-shimmer 1.4s ease-in-out infinite;
+  }
+  @keyframes a-shimmer {
+    to { background-position: -200% 0; }
+  }
+
+  dialog.a-dialog {
+    margin: auto;
+    padding: 0;
+    border: 0;
+    border-radius: 4px;
+    width: min(32rem, calc(100vw - 2rem));
+    max-height: calc(100svh - 2rem);
+    color: var(--color-ink);
+    box-shadow: 0 24px 60px -12px rgb(7 31 54 / 0.45);
+  }
+  dialog.a-dialog::backdrop {
+    background: rgb(7 31 54 / 0.5);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .a-gauge-water::before,
+  .a-gauge-water::after,
+  .a-skel {
+    animation: none;
+  }
+  .a-gauge-water {
+    transition: none;
+  }
+}

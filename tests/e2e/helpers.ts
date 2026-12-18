@@ -22,3 +22,11 @@ export async function fillGuest(page: Page, prefix: "res" | "dp", suffix = "") {
   await page.locator(`#${prefix}-phone`).fill("0555 12 34 56");
   await page.locator(`#${prefix}-email`).fill(`e2e${suffix}@test.local`);
 }
+
+export async function loginAs(page: Page, email: string, password: string) {
+  await page.goto("/admin/login");
+  await page.locator("#admin-email").fill(email);
+  await page.locator("#admin-password").fill(password);
+  await page.locator("form").getByRole("button").click();
+  await page.waitForURL(/\/admin$/);
+}
