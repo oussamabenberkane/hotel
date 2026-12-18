@@ -8,6 +8,10 @@ import { loadEnvConfig } from "@next/env";
 
 loadEnvConfig(process.cwd());
 
+// One-off scripts use the direct (unpooled) connection when there is one;
+// the app itself uses the pooled DATABASE_URL.
+if (process.env.DATABASE_URL_UNPOOLED) process.env.DATABASE_URL = process.env.DATABASE_URL_UNPOOLED;
+
 async function main() {
   // Imported after the env is loaded (the db client reads DATABASE_URL lazily anyway).
   const { closeDb, getDb } = await import("../lib/db/index");

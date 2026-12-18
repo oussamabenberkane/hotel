@@ -8,6 +8,7 @@ export default defineConfig({
   schema: "./lib/db/schema/index.ts",
   out: "./drizzle",
   dbCredentials: {
-    url: process.env.DATABASE_URL ?? "",
+    // Migrations (and CREATE EXTENSION) need a direct connection: use the unpooled URL when set.
+    url: process.env.DATABASE_URL_UNPOOLED || process.env.DATABASE_URL || "",
   },
 });
