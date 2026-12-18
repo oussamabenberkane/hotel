@@ -93,10 +93,12 @@ async function main() {
         (SELECT count(*) FROM expenses)::int AS expenses`)
     ).rows;
     console.log(`· remote database (${host}) before the seed:`, JSON.stringify(c));
+    // One-off override: DEMO_WIPE_NON_DEMO=<n> accepts wiping up to n non-demo reservations / day
+    // passes (the count someone has looked at and agreed to lose). More than n still refuses.
+    const allowedNonDemo = Number(process.env.DEMO_WIPE_NON_DEMO) || 0;
     const real =
       !c ||
-      c.other_res > 0 ||
-      c.other_pass > 0 ||
+      c.other_res + c.other_pass > allowedNonDemo ||
       (c.demo === 0 && (c.payments > 0 || c.expenses > 0));
     if (real) {
       throw new Error(
