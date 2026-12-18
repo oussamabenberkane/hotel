@@ -40,9 +40,9 @@ export const site = {
     region: "Béjaïa",
     country: "Algérie",
     countryCode: "DZ",
-    phone: "+213 34 00 00 00", // VERIFY
-    phoneHref: "tel:+21334000000", // VERIFY (keep in sync with phone)
-    email: "contact@aquahotel.example", // VERIFY
+    phone: "+213 54 96 97 53",
+    phoneHref: "tel:+21354969753", // keep in sync with phone
+    email: "oussamabenberkane.pro@gmail.com",
     latitude,
     longitude,
     /** "Itinéraire" link: directions to the coordinates above. */
