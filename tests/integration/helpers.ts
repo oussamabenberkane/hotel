@@ -1,16 +1,16 @@
 import { sql } from "drizzle-orm";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
+import { assertSafeTestDatabase } from "../test-guard";
 import type { Actor } from "@/lib/domain/actor";
 
 export const TEST_DATABASE_URL = process.env.DATABASE_URL_TEST;
 export const hasTestDatabase = Boolean(TEST_DATABASE_URL);
 
 if (TEST_DATABASE_URL) {
-  // Never run destructive tests against the real database.
-  if (TEST_DATABASE_URL === process.env.DATABASE_URL) {
-    throw new Error("DATABASE_URL_TEST must differ from DATABASE_URL.");
-  }
+  assertSafeTestDatabase(TEST_DATABASE_URL);
   process.env.DATABASE_URL = TEST_DATABASE_URL;
+  // Anything else that could point at a real database must not be reachable from tests.
+  delete process.env.DATABASE_URL_UNPOOLED;
 }
 
 /** Applies the committed migrations to the test database, then empties every table. */
