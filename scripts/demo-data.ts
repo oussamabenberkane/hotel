@@ -1,6 +1,6 @@
 /**
  * npm run db:demo: fills a LOCAL database with a complete, believable hotel so every screen of every
- * role has something to show. Refuses any non-local database.
+ * role has something to show. Refuses a remote database unless DEMO_ALLOW_REMOTE names its host and it holds no real data.
  *
  * Safe to re-run: it first EMPTIES the operational data (reservations, day passes, payments, expenses,
  * their history, reference counters, blocked dates), then rebuilds it. Room types, rooms, settings and
@@ -14,10 +14,28 @@ import { loadEnvConfig } from "@next/env";
 
 loadEnvConfig(process.cwd());
 
+// Never send e-mail from a seed, whatever the environment holds.
+delete process.env.RESEND_API_KEY;
+// Same rule as db:seed: one-off scripts use the direct connection when there is one.
+if (process.env.DATABASE_URL_UNPOOLED) process.env.DATABASE_URL = process.env.DATABASE_URL_UNPOOLED;
+
 async function main() {
   const url = process.env.DATABASE_URL ?? "";
-  if (!/@(localhost|127\.0\.0\.1|\[::1\])(:|\/)/.test(url)) {
-    throw new Error("db:demo only runs against a local database. Refusing.");
+  const isLocal = /@(localhost|127\.0\.0\.1|\[::1\])(:|\/)/.test(url);
+  // A remote (demo / production) database is refused unless its host is named explicitly:
+  // DEMO_ALLOW_REMOTE=<host of DATABASE_URL>. scripts/seed-demo-on-deploy.mjs sets it for a
+  // production build that has DEMO_SEED_ON_DEPLOY=1.
+  const host = (() => {
+    try {
+      return new URL(url).hostname;
+    } catch {
+      return "";
+    }
+  })();
+  if (!isLocal && (!host || process.env.DEMO_ALLOW_REMOTE !== host)) {
+    throw new Error(
+      "db:demo only runs against a local database (or a host named in DEMO_ALLOW_REMOTE). Refusing.",
+    );
   }
 
   const { closeDb, getDb } = await import("../lib/db/index");
@@ -56,6 +74,37 @@ async function main() {
   type PaymentMethod = import("../lib/db/schema").PaymentMethod;
 
   const db = getDb();
+
+  // On a remote database, never wipe anything that is not demo data (real guests, real money).
+  // A previous demo run (every guest e-mail ends with @demo.local) or an empty database is fine.
+  if (!isLocal) {
+    const [c] = (
+      await db.execute<{
+        demo: number;
+        other_res: number;
+        other_pass: number;
+        payments: number;
+        expenses: number;
+      }>(sql`SELECT
+        (SELECT count(*) FROM reservations WHERE email LIKE '%@demo.local')::int AS demo,
+        (SELECT count(*) FROM reservations WHERE email NOT LIKE '%@demo.local')::int AS other_res,
+        (SELECT count(*) FROM day_pass_requests WHERE email NOT LIKE '%@demo.local')::int AS other_pass,
+        (SELECT count(*) FROM payments)::int AS payments,
+        (SELECT count(*) FROM expenses)::int AS expenses`)
+    ).rows;
+    console.log(`· remote database (${host}) before the seed:`, JSON.stringify(c));
+    const real =
+      !c ||
+      c.other_res > 0 ||
+      c.other_pass > 0 ||
+      (c.demo === 0 && (c.payments > 0 || c.expenses > 0));
+    if (real) {
+      throw new Error(
+        "REFUSED: the remote database holds data that is not demo data. Nothing was changed.",
+      );
+    }
+  }
+
   const T = todayInAlgiers();
   const d = (n: number) => addDays(T, n);
   const DAY = 86_400_000;

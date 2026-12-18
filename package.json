@@ -8,7 +8,7 @@
   "scripts": {
     "dev": "next dev",
     "check:site": "node scripts/check-site.mjs",
-    "build": "node scripts/migrate-on-deploy.mjs && node scripts/check-site.mjs && next build",
+    "build": "node scripts/migrate-on-deploy.mjs && node scripts/seed-demo-on-deploy.mjs && node scripts/check-site.mjs && next build",
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
