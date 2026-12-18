@@ -12,7 +12,7 @@ export function Gallery() {
           title={gallerySection.title}
           intro={gallerySection.intro}
         />
-        <div className="mt-12 lg:mt-16">
+        <div className="mt-8 lg:mt-10">
           <GalleryGrid items={gallery} />
         </div>
       </Container>

@@ -20,7 +20,7 @@ export function Hero() {
     >
       <HeroMedia src={hero.image} alt={hero.imageLabel} />
 
-      <Container className="relative pt-40 pb-8 lg:pb-12">
+      <Container className="relative pt-32 pb-6 lg:pb-8">
         <div className="grid gap-8 lg:grid-cols-[1fr_21rem] lg:items-end lg:gap-16">
           <h1
             id="hero-title"
@@ -41,7 +41,7 @@ export function Hero() {
           </div>
         </div>
 
-        <div className="relative mt-10 lg:mt-14">
+        <div className="relative mt-8 lg:mt-10">
           <BookingBar />
         </div>
       </Container>

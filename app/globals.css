@@ -31,11 +31,11 @@
   --color-ink-muted: #46606e;
   --color-surface: #f4fbfb;
 
-  /* Night palette for the landing page. Sun is lifted from the sunset photo. */
+  /* Night palette for the landing page. Coral pink is the single warm accent against the blues. */
   --color-abyss-950: #04121f;
-  --color-sun-300: #f8cf8f;
-  --color-sun-400: #f3b562;
-  --color-sun-500: #e99b3b;
+  --color-coral-300: #ffa3b5;
+  --color-coral-400: #ff6b8a;
+  --color-coral-500: #f0476f;
   --color-tide: #3db6bf;
   --color-foam: #eaf6f6;
   --color-mist: #a9c3cc;
@@ -112,9 +112,9 @@
       "WONK" 0;
   }
 
-  /* Vertical rhythm: generous on purpose, so each section reads as its own scene. */
+  /* Vertical rhythm: compact, so the page reads as one continuous scroll. */
   .section-y {
-    padding-block: clamp(4.5rem, 10svh, 8rem);
+    padding-block: clamp(2.5rem, 6svh, 4.5rem);
   }
 
   /* Seamless caustic light, animated with transforms only (compositor-friendly). */
@@ -190,11 +190,11 @@
   }
 
   .field-dark:hover {
-    border-color: var(--color-sun-400);
+    border-color: var(--color-coral-400);
   }
 
   .field-dark:focus-visible {
-    outline: 2px solid var(--color-sun-400);
+    outline: 2px solid var(--color-coral-400);
     outline-offset: 1px;
   }
 

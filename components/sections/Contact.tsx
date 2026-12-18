@@ -32,7 +32,7 @@ export function Contact() {
           intro="La réception répond à toute heure."
         />
 
-        <Fade className="mt-12 grid gap-10 lg:mt-16 lg:grid-cols-2 lg:gap-16">
+        <Fade className="mt-8 grid gap-8 lg:mt-10 lg:grid-cols-2 lg:gap-12">
           <div className="grid content-start gap-6 sm:grid-cols-2">
             <address className="space-y-4 not-italic sm:col-span-2">
               <p className="flex gap-3">

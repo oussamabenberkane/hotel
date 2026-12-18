@@ -19,7 +19,7 @@ export function Services() {
           title={servicesSection.title}
           intro={servicesSection.intro}
         />
-        <ul className="mt-12 grid gap-12 md:grid-cols-3 md:gap-8 lg:mt-16 lg:gap-12">
+        <ul className="mt-8 grid gap-10 md:grid-cols-3 md:gap-8 lg:mt-10 lg:gap-10">
           {services.map((service, index) => (
             <li key={service.slug} className="group">
               {service.image ? (

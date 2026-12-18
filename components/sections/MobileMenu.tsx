@@ -29,7 +29,7 @@ export function MobileMenu({ nav }: { nav: NavItem[] }) {
         aria-label="Ouvrir le menu"
         aria-expanded={open}
         aria-controls="mobile-menu"
-        className="text-foam grid size-11 cursor-pointer place-items-center transition-colors duration-200 hover:bg-white/10 active:scale-95 xl:hidden"
+        className="text-foam grid size-11 cursor-pointer place-items-center transition-colors duration-200 hover:bg-white/10 active:scale-95 lg:hidden"
       >
         <MenuIcon className="size-6" />
       </button>
@@ -66,7 +66,7 @@ export function MobileMenu({ nav }: { nav: NavItem[] }) {
                   <a
                     href={`/${item.href}`}
                     onClick={() => setOpen(false)}
-                    className="font-display hover:text-sun-300 block py-4 text-3xl font-light transition-colors duration-200"
+                    className="font-display hover:text-coral-300 block py-4 text-3xl font-light transition-colors duration-200"
                   >
                     {item.label}
                   </a>

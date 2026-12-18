@@ -19,7 +19,7 @@ export function Rooms({ rooms }: { rooms: Room[] }) {
       <Container>
         <SectionHeading id="chambres-title" title={roomsSection.title} intro={roomsSection.intro} />
 
-        <ul className="mt-12 grid gap-x-6 gap-y-14 sm:grid-cols-2 lg:mt-16 xl:grid-cols-4">
+        <ul className="mt-8 grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:mt-10 xl:grid-cols-4">
           {rooms.map((room, index) => (
             <li key={room.slug} className="group flex flex-col">
               {room.image ? (
@@ -54,7 +54,7 @@ export function Rooms({ rooms }: { rooms: Room[] }) {
                 </ul>
                 <p className="text-mist mt-auto border-t border-white/12 pt-5 text-sm">
                   {roomsSection.from}{" "}
-                  <span className="font-display text-sun-300 text-[1.75rem] font-light">
+                  <span className="font-display text-coral-300 text-[1.75rem] font-light">
                     {formatDA(room.fromPrice)}
                   </span>{" "}
                   {roomsSection.perNight}

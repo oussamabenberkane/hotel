@@ -28,7 +28,7 @@ export function HowItWorks() {
 
   return (
     <section id="comment" aria-labelledby="comment-title" className="section-y">
-      <Container className="grid gap-12 lg:grid-cols-[0.9fr_1.1fr] lg:gap-24">
+      <Container className="grid gap-8 lg:grid-cols-[0.9fr_1.1fr] lg:gap-16">
         <div className="lg:sticky lg:top-32 lg:self-start">
           <SectionHeading id="comment-title" title={howSection.title} intro={howSection.intro} />
           <div className="mt-8 flex flex-wrap gap-3">
@@ -41,14 +41,14 @@ export function HowItWorks() {
           </div>
         </div>
 
-        <ol ref={listRef} className="relative space-y-14 lg:space-y-20 lg:pt-3">
+        <ol ref={listRef} className="relative space-y-9 lg:space-y-12 lg:pt-3">
           <span
             aria-hidden="true"
             className="absolute top-7 bottom-7 left-7 w-px -translate-x-1/2 bg-white/15"
           />
           <motion.span
             aria-hidden="true"
-            className="bg-sun-400 absolute top-7 bottom-7 left-7 w-px origin-top -translate-x-1/2"
+            className="bg-coral-400 absolute top-7 bottom-7 left-7 w-px origin-top -translate-x-1/2"
             style={{ scaleY: fill }}
           />
           {steps.map((step, i) => {
@@ -59,7 +59,7 @@ export function HowItWorks() {
                   aria-hidden="true"
                   className={`font-display relative z-10 grid size-14 shrink-0 place-items-center border text-2xl font-light transition-colors duration-500 ${
                     on
-                      ? "bg-sun-400 text-accent-900 border-sun-400"
+                      ? "bg-coral-400 text-accent-900 border-coral-400"
                       : "bg-accent-900 text-mist border-white/25"
                   }`}
                 >

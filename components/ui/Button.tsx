@@ -14,7 +14,7 @@ const variants: Record<Variant, string> = {
   light: "bg-white text-accent-800 hover:bg-primary-100",
   ghost: "text-accent-800 hover:bg-primary-100",
   /* Night palette. "sun" is the one filled call to action; a light sweep crosses it on hover. */
-  sun: "relative overflow-hidden bg-sun-400 text-accent-900 hover:bg-sun-300 hover:shadow-[0_14px_34px_-12px_rgb(243_181_98/0.7)] before:pointer-events-none before:absolute before:inset-y-0 before:-left-1/2 before:w-1/3 before:-skew-x-12 before:-translate-x-full before:bg-white/45 before:opacity-0 hover:before:translate-x-[520%] hover:before:opacity-100 before:transition-[transform,opacity] before:duration-700 motion-reduce:before:hidden",
+  sun: "relative overflow-hidden bg-coral-400 text-accent-900 hover:bg-coral-300 hover:shadow-[0_14px_34px_-12px_rgb(255_107_138/0.6)] before:pointer-events-none before:absolute before:inset-y-0 before:-left-1/2 before:w-1/3 before:-skew-x-12 before:-translate-x-full before:bg-white/45 before:opacity-0 hover:before:translate-x-[520%] hover:before:opacity-100 before:transition-[transform,opacity] before:duration-700 motion-reduce:before:hidden",
   glass:
     "border border-white/35 bg-white/[0.04] text-foam backdrop-blur-sm hover:border-white/80 hover:bg-white/12",
 };

@@ -121,7 +121,7 @@ export function GalleryGrid({ items }: { items: GalleryItem[] }) {
                 type="button"
                 onClick={() => setIndex(null)}
                 aria-label={gallerySection.close}
-                className="bg-sun-400 text-accent-900 hover:bg-sun-300 grid size-12 cursor-pointer place-items-center transition-all duration-200 hover:scale-105 active:scale-95"
+                className="bg-coral-400 text-accent-900 hover:bg-coral-300 grid size-12 cursor-pointer place-items-center transition-all duration-200 hover:scale-105 active:scale-95"
               >
                 <CloseIcon className="size-6" />
               </button>

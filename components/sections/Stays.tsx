@@ -20,7 +20,7 @@ export function Stays({ rooms, dayPassPrices }: { rooms: Room[]; dayPassPrices: 
       <Container>
         <SectionHeading id="envies-title" title={staysSection.title} intro={staysSection.intro} />
 
-        <ul className="mt-12 grid gap-6 md:grid-cols-3 md:gap-5 lg:mt-16 lg:gap-8">
+        <ul className="mt-8 grid gap-6 md:grid-cols-3 md:gap-5 lg:mt-10 lg:gap-6">
           {stays.map((stay, index) => {
             const { price } = stay;
             const priceLabel =
@@ -53,12 +53,12 @@ export function Stays({ rooms, dayPassPrices }: { rooms: Room[]; dayPassPrices: 
                     <p className="text-foam/85 mt-3 max-w-[30ch] text-[0.9375rem] leading-snug">
                       {stay.text}
                     </p>
-                    <p className="text-sun-300 mt-5 text-sm font-medium">{priceLabel}</p>
+                    <p className="text-coral-300 mt-5 text-sm font-medium">{priceLabel}</p>
                     <span className="link-slide text-foam mt-3 inline-block text-[0.9375rem] font-semibold">
                       {stay.cta}
                     </span>
                   </Fade>
-                  <span className="bg-sun-400 absolute inset-x-0 bottom-0 h-1 origin-left scale-x-0 transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-x-100 motion-reduce:transition-none" />
+                  <span className="bg-coral-400 absolute inset-x-0 bottom-0 h-1 origin-left scale-x-0 transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-x-100 motion-reduce:transition-none" />
                 </Link>
               </li>
             );

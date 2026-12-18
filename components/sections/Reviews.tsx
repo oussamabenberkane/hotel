@@ -24,16 +24,16 @@ export function Reviews() {
       </Container>
 
       {/* Swipeable row on mobile, three columns from md. */}
-      <ul className="mx-auto mt-12 flex w-full max-w-7xl snap-x snap-mandatory gap-8 overflow-x-auto px-5 pb-4 sm:px-8 md:grid md:grid-cols-3 md:overflow-visible md:px-8 lg:mt-16 lg:px-12">
+      <ul className="mx-auto mt-8 flex w-full max-w-7xl snap-x snap-mandatory gap-8 overflow-x-auto px-5 pb-4 sm:px-8 md:grid md:grid-cols-3 md:overflow-visible md:px-8 lg:mt-10 lg:px-12">
         {reviews.map((review, index) => (
           <Fade
             as="li"
             key={review.id}
             delay={index * 0.12}
-            className="border-sun-400/70 flex w-[82%] shrink-0 snap-center flex-col border-l-2 pl-6 sm:w-[60%] md:w-auto"
+            className="border-coral-400/70 flex w-[82%] shrink-0 snap-center flex-col border-l-2 pl-6 sm:w-[60%] md:w-auto"
           >
             <div
-              className="text-sun-400 flex gap-0.5"
+              className="text-coral-400 flex gap-0.5"
               role="img"
               aria-label={reviewsSection.ratingLabel(review.rating)}
             >
@@ -49,7 +49,7 @@ export function Reviews() {
               {review.origin ? `, ${review.origin}` : ""}, {monthLabel(review.date)}
             </p>
             {review.sample ? (
-              <p className="text-sun-300 border-sun-400/40 mt-3 w-fit border px-3 py-1 text-xs font-semibold">
+              <p className="text-coral-300 border-coral-400/40 mt-3 w-fit border px-3 py-1 text-xs font-semibold">
                 {reviewsSection.sampleFlag}
               </p>
             ) : null}

@@ -8,22 +8,32 @@ import { HeaderFrame } from "./HeaderFrame";
 import { MobileMenu } from "./MobileMenu";
 import { NavLinks } from "./NavLinks";
 
+const HEADER_LINKS = ["#chambres", "#parc", "#contact"];
+
 export function SiteHeader() {
   const nav = getNav();
+  // Header keeps only the essentials; the footer lists every section.
+  const headerNav = nav.filter((item) => HEADER_LINKS.includes(item.href));
   return (
     <HeaderFrame>
-      <Container className="flex h-16 items-center justify-between gap-4 transition-[height] duration-300 xl:group-data-[scrolled=false]:h-[4.5rem]">
+      <Container className="flex h-12 items-center justify-between gap-4 transition-[height] duration-300 group-data-[scrolled=false]:h-16 xl:group-data-[scrolled=false]:h-[4.5rem]">
         <Link href="/" aria-label={`${site.name}, retour à l’accueil`} className="shrink-0">
-          <Logo tone="light" />
+          <span className="block origin-left transition-transform duration-300 group-data-[scrolled=true]:scale-[0.85]">
+            <Logo tone="light" />
+          </span>
         </Link>
 
-        <nav aria-label="Navigation principale" className="hidden xl:block">
-          <NavLinks items={nav} />
+        <nav aria-label="Navigation principale" className="hidden lg:block">
+          <NavLinks items={headerNav} />
         </nav>
 
         <div className="flex items-center gap-2">
           <div className="hidden sm:block">
-            <Button href="/reservation" variant="sun">
+            <Button
+              href="/reservation"
+              variant="sun"
+              className="group-data-[scrolled=true]:!min-h-9 group-data-[scrolled=true]:!py-2"
+            >
               {ctas.primary}
             </Button>
           </div>
