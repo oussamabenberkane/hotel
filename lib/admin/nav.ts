@@ -15,6 +15,7 @@ export type AdminNavGroup = { label?: string; items: AdminNavItem[] };
 
 export const ADMIN_NAV: AdminNavGroup[] = [
   {
+    label: "Exploitation",
     items: [
       { href: "/admin", label: "Tableau de bord", icon: "home" },
       {

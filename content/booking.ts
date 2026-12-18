@@ -58,7 +58,7 @@ export const reservationPage = {
   meta: {
     title: "Demander une réservation",
     description:
-      "Choisissez vos dates dans le calendrier d’Aquahotel à Melbou et envoyez votre demande. L’hôtel confirme, vous réglez à l’arrivée.",
+      "Choisissez vos dates dans le calendrier de Dreamworld à Melbou et envoyez votre demande. L’hôtel confirme, vous réglez à l’arrivée.",
   },
   title: "Demander une réservation",
   intro: "Choisissez vos dates : l’hôtel confirme, vous réglez à l’arrivée.",

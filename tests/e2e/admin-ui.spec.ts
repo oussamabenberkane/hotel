@@ -21,7 +21,7 @@ test.describe("admin UI (desktop)", () => {
 
   test("owner logs in and sees the whole navigation", async ({ page }) => {
     await loginAs(page, ownerEmail!, ownerPassword!);
-    await expect(page.getByRole("heading", { name: "Tableau de bord" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /^Bonjour/ })).toBeVisible();
     for (const name of [
       "Réservations",
       "Chambres",

@@ -2,8 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { Button } from "@/components/ui/Button";
-import { Field } from "@/components/ui/Field";
+import { AField, InlineError } from "@/components/admin/ui";
+import { LockIcon } from "@/components/admin/icons";
 import { authClient } from "@/lib/auth-client";
 
 export function LoginForm() {
@@ -43,41 +43,45 @@ export function LoginForm() {
       onSubmit={onSubmit}
       noValidate
       aria-busy={pending}
-      className="shadow-float mt-8 bg-white p-6"
+      className="a-panel a-raised mt-8 p-6 sm:p-7"
     >
       {error ? (
-        <div
-          role="alert"
-          className="mb-4 border border-[#b42318]/30 bg-[#fef3f2] px-4 py-2.5 text-[0.9375rem] font-medium text-[#912018]"
-        >
-          {error}
+        <div className="mb-5">
+          <InlineError>{error}</InlineError>
         </div>
       ) : null}
-      <div className="space-y-4">
-        <Field id="admin-email" label="E-mail">
+      <div className="space-y-5">
+        <AField id="admin-email" label="Adresse e-mail">
           <input
             id="admin-email"
             name="email"
             type="email"
             autoComplete="username"
-            className="field"
+            className="a-input"
+            placeholder="prenom.nom@exemple.dz"
             required
           />
-        </Field>
-        <Field id="admin-password" label="Mot de passe">
+        </AField>
+        <AField id="admin-password" label="Mot de passe">
           <input
             id="admin-password"
             name="password"
             type="password"
             autoComplete="current-password"
-            className="field"
+            className="a-input"
+            placeholder="••••••••"
             required
           />
-        </Field>
+        </AField>
       </div>
-      <Button type="submit" size="lg" disabled={pending} className="mt-6 w-full">
+      <button
+        type="submit"
+        disabled={pending}
+        className="a-btn a-btn-primary mt-6 !min-h-12 w-full"
+      >
+        <LockIcon className="size-[1.125rem]" />
         {pending ? "Connexion…" : "Se connecter"}
-      </Button>
+      </button>
     </form>
   );
 }

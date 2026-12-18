@@ -298,10 +298,10 @@ function ConfirmRequest({
           <Notice tone="warn">Choisissez un type de chambre pour voir les disponibilités.</Notice>
         ) : free ? (
           <div
-            className={`rounded-[3px] border px-3.5 py-2.5 text-sm ${
+            className={`rounded-xl border px-3.5 py-2.5 text-sm ${
               enough
                 ? "border-primary-200 bg-primary-50 text-primary-800"
-                : "border-[#e3a1b0] bg-[#fff5f7] text-[#8a1d3a]"
+                : "border-[#f0c0ca] bg-[#fff5f7] text-[#8a1d3a]"
             }`}
             role="status"
           >
@@ -343,10 +343,10 @@ function ConfirmRequest({
                 {free?.freeRooms.map((room) => (
                   <label
                     key={room.id}
-                    className={`cursor-pointer rounded-[3px] border px-3 py-1.5 text-sm font-semibold ${
+                    className={`cursor-pointer rounded-xl border px-3 py-1.5 text-sm font-semibold ${
                       picked.includes(room.id)
                         ? "text-accent-900 border-lime-500 bg-lime-400"
-                        : "text-accent-800 hover:border-primary-500 border-[#b9ccd1] bg-white"
+                        : "text-accent-800 hover:border-primary-500 border-[#cfdde4] bg-white"
                     }`}
                   >
                     <input
@@ -444,7 +444,7 @@ function RoomsPanel({
             {assigned.map((room) => (
               <li
                 key={room.roomId}
-                className="border-primary-300 bg-primary-50 text-primary-800 flex items-center gap-2 rounded-[3px] border py-1 pr-1 pl-3 font-semibold"
+                className="border-primary-300 bg-primary-50 text-primary-800 flex items-center gap-2 rounded-xl border py-1 pr-1 pl-3 font-semibold"
               >
                 Chambre {room.number}
                 {reservation.status === "confirmed" ? (
@@ -524,10 +524,10 @@ function RoomsPanel({
                 {assignable.map((room) => (
                   <label
                     key={room.id}
-                    className={`cursor-pointer rounded-[3px] border px-3 py-1.5 text-sm font-semibold ${
+                    className={`cursor-pointer rounded-xl border px-3 py-1.5 text-sm font-semibold ${
                       picked.includes(room.id)
                         ? "text-accent-900 border-lime-500 bg-lime-400"
-                        : "text-accent-800 hover:border-primary-500 border-[#b9ccd1] bg-white"
+                        : "text-accent-800 hover:border-primary-500 border-[#cfdde4] bg-white"
                     }`}
                   >
                     <input

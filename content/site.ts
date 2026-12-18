@@ -27,10 +27,10 @@ const latitude = 36.6406;
 const longitude = 5.3569;
 
 export const site = {
-  name: "Aquahotel",
+  name: "Dreamworld",
   locale: "fr-FR",
   url: resolveSiteUrl(),
-  title: "Aquahotel – Hôtel et parc aquatique à Melbou, Béjaïa",
+  title: "Dreamworld – Hôtel et parc aquatique à Melbou, Béjaïa",
   description:
     "Hôtel avec parc aquatique à Melbou, sur la côte de Béjaïa. Demandez votre réservation en ligne ou vos billets pour la journée : l’hôtel confirme, vous payez à l’arrivée.",
   contact: {

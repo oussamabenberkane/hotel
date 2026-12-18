@@ -166,10 +166,10 @@ export function StaffReservationForm({
               ).map(([value, label]) => (
                 <label
                   key={value}
-                  className={`flex-1 cursor-pointer rounded-[3px] border px-3 py-2 text-center text-sm font-semibold ${
+                  className={`flex-1 cursor-pointer rounded-xl border px-3 py-2 text-center text-sm font-semibold ${
                     source === value
-                      ? "border-lime-500 bg-lime-300/50 text-accent-900"
-                      : "text-accent-800 hover:border-primary-500 border-[#b9ccd1] bg-white"
+                      ? "text-accent-900 border-lime-500 bg-lime-300/50"
+                      : "text-accent-800 hover:border-primary-500 border-[#cfdde4] bg-white"
                   }`}
                 >
                   <input
@@ -401,10 +401,10 @@ export function StaffReservationForm({
                     {availability.freeRooms.map((room) => (
                       <label
                         key={room.id}
-                        className={`cursor-pointer rounded-[3px] border px-3 py-1.5 text-sm font-semibold ${
+                        className={`cursor-pointer rounded-xl border px-3 py-1.5 text-sm font-semibold ${
                           picked.includes(room.id)
                             ? "text-accent-900 border-lime-500 bg-lime-400"
-                            : "text-accent-800 hover:border-primary-500 border-[#b9ccd1] bg-white"
+                            : "text-accent-800 hover:border-primary-500 border-[#cfdde4] bg-white"
                         }`}
                       >
                         <input

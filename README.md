@@ -1,6 +1,6 @@
-# Aquahotel
+# Dreamworld
 
-Site public d’Aquahotel (hôtel + parc aquatique, Melbou, Béjaïa). Une seule base de code Next.js qui accueillera plus tard l’app client et l’admin.
+Site public de Dreamworld (hôtel + parc aquatique, Melbou, Béjaïa). Une seule base de code Next.js qui accueillera plus tard l’app client et l’admin.
 
 **Stack :** Next.js (App Router) · TypeScript strict · Tailwind CSS v4 · Neon (Postgres) · Drizzle ORM · Zod · Vercel.
 
@@ -32,7 +32,7 @@ La page s’affiche sans base de données ; seul l’envoi du formulaire de rés
 
 ```
 app/(site)/     accueil, /billets (demande de billets), /mentions-legales, /confidentialite
-app/(guest)/    réservé à l’app client (vide)
+app/(guest)/    app client : /sejour (recherche), /sejour/[token], /billet/[token] (voir GUEST.md)
 app/admin/      réservé à l’admin (vide)
 components/ui/        briques (Button, ImageSlot, Logo, Stepper…)
 components/sections/  sections de la page
@@ -46,7 +46,7 @@ drizzle/        migrations versionnées
 
 ## Changer le logo, les photos, les contenus
 
-- **Logo :** déposer `logo.svg` (ou `.png` / `.webp`) dans `public/brand/`. Sans fichier, le mot-symbole texte « Aquahotel » s’affiche. Le seul fichier concerné est `components/ui/Logo.tsx`.
+- **Logo :** déposer `logo.svg` (ou `.png` / `.webp`) dans `public/brand/`. Sans fichier, le mot-symbole texte « Dreamworld » s’affiche. Le seul fichier concerné est `components/ui/Logo.tsx`.
 - **Photos :** mettre l’image dans `public/images/…` et renseigner son chemin dans `content/` (`image` pour les chambres et services, `src` pour la galerie), ou passer `src` à `<ImageSlot />` pour le hero, le parc et la carte. Les ratios sont fixes : rien ne bouge à l’arrivée des photos.
 - **Faits de l’hôtel (adresse, téléphone, e-mail, coordonnées, horaires, réseaux, tarifs, équipements du parc) :** uniquement `content/site.ts`, valeurs à confirmer marquées `// VERIFY`. `npm run build` échoue tant qu’elles contiennent « example » ou « 00 00 00 » (`scripts/check-site.mjs`). Les autres textes sont dans `content/*.ts`.
 - **Avis :** `content/reviews.ts`. Les avis d’exemple portent `sample: true` et un badge « Avis d’exemple » visible ; remplacer le tableau par de vrais avis (sans `sample`) ou le vider pour masquer la section (et son lien de menu). Les avis d’exemple ne s’affichent jamais en production sauf `SHOW_SAMPLE_REVIEWS=true`.

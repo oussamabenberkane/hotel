@@ -641,58 +641,122 @@
 }
 
 /*
- * Staff area (/admin). Same lagoon palette as the landing, but quieter and denser:
- * an abyss-blue sidebar, pale aqua canvas, white working surfaces, and status colours
- * that are always a dot plus a word, never colour alone.
+ * Staff area (/admin). Dreamworld back office, modelled on the Aquaparc management app:
+ * a deep-navy sidebar with a faint dot grid, a pale cool canvas, white 16px cards with a soft
+ * shadow, 12px controls, a single blue primary and a coral accent. Status colours are always
+ * a dot plus a word, never colour alone.
+ *
+ * The theme variables are re-pointed inside .admin, so the Tailwind classes already used by the
+ * staff components (text-accent-800, text-ink-muted, bg-primary-50 ...) pick up this palette
+ * without touching the public site.
  */
 @layer components {
   .admin {
-    --a-canvas: #eef4f5;
-    --a-line: #d5e2e5;
-    --a-line-soft: #e4edef;
+    --font-display: var(--font-sora), var(--font-jakarta), ui-sans-serif, sans-serif;
+    --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    --font-mono: var(--font-jetbrains), ui-monospace, "SFMono-Regular", Menlo, monospace;
+
+    --color-primary-50: #ebf7fb;
+    --color-primary-100: #d6eef5;
+    --color-primary-200: #a9d9e8;
+    --color-primary-300: #74c2da;
+    --color-primary-400: #3aa6c6;
+    --color-primary-500: #0a86ab;
+    --color-primary-600: #087596;
+    --color-primary-700: #075d79;
+    --color-primary-800: #0a4a62;
+    --color-accent-600: #0a86ab;
+    --color-accent-700: #0d4560;
+    --color-accent-800: #0a2333;
+    --color-accent-900: #05283a;
+    --color-ink: #0a2333;
+    --color-ink-muted: #526a7a;
+    /* "Selected" chips used lime on the public site; here they are a pale blue with a blue edge. */
+    --color-lime-300: #e3f4f9;
+    --color-lime-400: #d3edf5;
+    --color-lime-500: #0a86ab;
+
+    --a-canvas: #f1f6f8;
+    --a-line: #e0eaef;
+    --a-line-soft: #e9f0f3;
+    --a-field: #cfdde4;
+    --a-navy: #05283a;
+    --a-navy-deep: #031b28;
+    --a-primary: #0a86ab;
+    --a-coral: #ff6b4a;
+    --a-shadow: 0 1px 2px rgb(5 40 58 / 0.04), 0 14px 34px -18px rgb(5 40 58 / 0.22);
+
+    font-family: var(--font-sans);
     font-size: 0.9375rem;
     line-height: 1.5;
     background: var(--a-canvas);
     color: var(--color-ink);
     font-variant-numeric: tabular-nums;
+    -webkit-font-smoothing: antialiased;
   }
 
   .admin :focus-visible {
-    outline: 2px solid var(--color-accent-600);
+    outline: 2px solid var(--a-primary);
     outline-offset: 2px;
+    border-radius: 8px;
+  }
+
+  .admin ::selection {
+    background: #bfe5f0;
+    color: var(--a-navy);
+  }
+
+  .admin .font-display {
+    font-variation-settings: normal;
+    letter-spacing: -0.02em;
+  }
+
+  .a-mono {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
   }
 
   .a-panel {
     background: #fff;
     border: 1px solid var(--a-line);
-    border-radius: 4px;
+    border-radius: 16px;
+  }
+  /* The few surfaces that float (login card, dialogs, gauge) get the shadow. */
+  .a-raised {
+    box-shadow: var(--a-shadow);
   }
 
   .a-input {
     display: block;
     width: 100%;
-    min-height: 2.5rem;
-    border: 1px solid #b9ccd1;
-    border-radius: 3px;
+    min-height: 2.75rem;
+    border: 1px solid var(--a-field);
+    border-radius: 12px;
     background: #fff;
-    padding: 0.4rem 0.7rem;
+    padding: 0.45rem 0.85rem;
     color: var(--color-ink);
     font: inherit;
     line-height: 1.4;
+    transition:
+      border-color 0.15s ease,
+      box-shadow 0.15s ease;
+  }
+  .a-input::placeholder {
+    color: #8aa0ad;
   }
   .a-input:hover {
-    border-color: var(--color-primary-500);
+    border-color: #9fc3d1;
   }
   .a-input:focus-visible {
-    outline: 2px solid var(--color-accent-600);
-    outline-offset: 0;
-    border-color: var(--color-accent-600);
+    outline: none;
+    border-color: var(--a-primary);
+    box-shadow: 0 0 0 3.5px rgb(10 134 171 / 0.18);
   }
   .a-input[aria-invalid="true"] {
-    border-color: #b42318;
+    border-color: #d2334f;
   }
   .a-input:disabled {
-    background: #f1f6f7;
+    background: #f1f6f8;
     color: var(--color-ink-muted);
   }
   textarea.a-input {
@@ -706,29 +770,31 @@
     text-align: left;
   }
   .a-table th {
-    padding: 0.6rem 0.9rem;
-    background: #f6fafa;
+    padding: 0.7rem 1rem;
     border-bottom: 1px solid var(--a-line);
-    color: var(--color-ink-muted);
+    color: #5d7685;
     font-size: 0.8125rem;
     font-weight: 600;
     white-space: nowrap;
   }
   .a-table td {
-    padding: 0.7rem 0.9rem;
+    padding: 0.8rem 1rem;
     border-bottom: 1px solid var(--a-line-soft);
     vertical-align: middle;
   }
   .a-table tbody tr:last-child td {
     border-bottom: 0;
   }
+  .a-table tbody tr {
+    transition: background-color 0.12s ease;
+  }
   .a-table tbody tr:hover {
-    background: #f6fbfb;
+    background: #f6fafc;
   }
 
   /* Status badge: tinted pill with a dot, so meaning never rests on colour alone. */
   .a-badge {
-    --b-bg: #eef2f4;
+    --b-bg: #eaf0f3;
     --b-fg: #34505e;
     --b-dot: #6b8290;
     display: inline-flex;
@@ -736,41 +802,41 @@
     gap: 0.4rem;
     border-radius: 999px;
     background: var(--b-bg);
-    padding: 0.15rem 0.6rem 0.15rem 0.5rem;
+    padding: 0.15rem 0.65rem 0.15rem 0.55rem;
     color: var(--b-fg);
-    font-size: 0.8125rem;
+    font-size: 0.78125rem;
     font-weight: 600;
     white-space: nowrap;
   }
   .a-badge::before {
     content: "";
-    width: 0.5rem;
-    height: 0.5rem;
+    width: 0.4375rem;
+    height: 0.4375rem;
     border-radius: 999px;
     background: var(--b-dot);
   }
   .a-badge[data-tone="amber"] {
-    --b-bg: #fdf1d3;
+    --b-bg: #fdf0d0;
     --b-fg: #7a4d00;
-    --b-dot: #d98e04;
+    --b-dot: #e0910a;
   }
   .a-badge[data-tone="teal"] {
-    --b-bg: #d9f3f3;
-    --b-fg: #0a5159;
-    --b-dot: #1e9ba6;
+    --b-bg: #d8f1f6;
+    --b-fg: #075d79;
+    --b-dot: #0a86ab;
   }
   .a-badge[data-tone="blue"] {
-    --b-bg: #dbe9fb;
-    --b-fg: #123f66;
-    --b-dot: #2f6fb8;
+    --b-bg: #dce9fc;
+    --b-fg: #1b3f78;
+    --b-dot: #3b78d8;
   }
   .a-badge[data-tone="green"] {
-    --b-bg: #dcf4e3;
+    --b-bg: #d9f4e4;
     --b-fg: #14532d;
-    --b-dot: #2f9e5b;
+    --b-dot: #1fa463;
   }
   .a-badge[data-tone="rose"] {
-    --b-bg: #fde4e8;
+    --b-bg: #fde3e6;
     --b-fg: #8a1d3a;
     --b-dot: #e0486b;
   }
@@ -780,21 +846,21 @@
     --b-dot: #7c5cc4;
   }
   .a-badge[data-tone="slate"] {
-    --b-bg: #e8eef0;
+    --b-bg: #e6edf1;
     --b-fg: #34505e;
     --b-dot: #7b929d;
   }
 
-  /* Buttons for the staff area. */
+  /* Buttons. */
   .a-btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 0.45rem;
+    gap: 0.5rem;
     min-height: 2.5rem;
     padding: 0.4rem 1rem;
     border: 1px solid transparent;
-    border-radius: 3px;
+    border-radius: 12px;
     font-weight: 600;
     font-size: 0.9375rem;
     line-height: 1.2;
@@ -803,57 +869,77 @@
     transition:
       background-color 0.15s ease,
       border-color 0.15s ease,
-      color 0.15s ease;
+      color 0.15s ease,
+      box-shadow 0.15s ease,
+      transform 0.15s ease;
+  }
+  .a-btn:active:not(:disabled) {
+    transform: translateY(1px);
   }
   .a-btn:disabled {
     cursor: not-allowed;
     opacity: 0.55;
   }
   .a-btn-primary {
-    background: var(--color-lime-400);
-    color: var(--color-accent-900);
+    background: var(--a-primary);
+    color: #fff;
+    box-shadow: 0 10px 24px -12px rgb(10 134 171 / 0.8);
   }
   .a-btn-primary:hover:not(:disabled) {
-    background: var(--color-lime-500);
+    background: #087596;
   }
   .a-btn-secondary {
     background: #fff;
-    border-color: #9bb3ba;
-    color: var(--color-accent-800);
+    border-color: var(--a-line);
+    color: var(--color-ink);
   }
   .a-btn-secondary:hover:not(:disabled) {
-    background: #eaf4f5;
-    border-color: var(--color-primary-600);
+    background: #f3f8fa;
+    border-color: #b9d3dd;
   }
   .a-btn-danger {
     background: #fff;
-    border-color: #e3a1b0;
-    color: #9b1c3e;
+    border-color: #f0c0ca;
+    color: #a3203f;
   }
   .a-btn-danger:hover:not(:disabled) {
-    background: #fde4e8;
-    border-color: #c93b60;
+    background: #fde8eb;
+    border-color: #e58aa0;
   }
   .a-btn-danger-solid {
-    background: #b3264a;
+    background: #c42a4d;
     color: #fff;
+    box-shadow: 0 10px 24px -12px rgb(196 42 77 / 0.7);
   }
   .a-btn-danger-solid:hover:not(:disabled) {
-    background: #961c3c;
+    background: #a3203f;
   }
   .a-btn-quiet {
-    color: var(--color-accent-700);
+    color: var(--color-ink);
   }
   .a-btn-quiet:hover:not(:disabled) {
-    background: #e3eff1;
+    background: #e6f0f4;
   }
   .a-btn-sm {
-    min-height: 2rem;
-    padding: 0.25rem 0.7rem;
+    min-height: 2.125rem;
+    padding: 0.25rem 0.75rem;
     font-size: 0.875rem;
+    border-radius: 10px;
   }
 
-  /* Sidebar navigation. */
+  /* Sidebar: navy gradient with a faint dot grid. */
+  .a-sidebar {
+    background:
+      radial-gradient(circle at 1px 1px, rgb(255 255 255 / 0.045) 1px, transparent 0) 0 0 / 22px 22px,
+      linear-gradient(180deg, var(--a-navy-deep) 0%, var(--a-navy) 50%, var(--a-navy) 100%);
+  }
+  .a-nav-label {
+    padding: 0 0.75rem;
+    margin: 0.25rem 0;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: #7ea3b3;
+  }
   .a-nav-link {
     position: relative;
     display: flex;
@@ -861,43 +947,49 @@
     gap: 0.75rem;
     min-height: 2.5rem;
     padding: 0.4rem 0.75rem;
-    border-radius: 3px;
-    color: #b9d2da;
+    border-radius: 12px;
+    color: #a9c6d3;
     font-weight: 500;
     transition:
       background-color 0.15s ease,
       color 0.15s ease;
   }
   .a-nav-link:hover {
-    background: rgb(255 255 255 / 0.07);
+    background: rgb(255 255 255 / 0.06);
     color: #fff;
   }
   .a-nav-link[aria-current="page"] {
-    background: rgb(61 182 191 / 0.16);
+    background: rgb(255 255 255 / 0.1);
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08);
     color: #fff;
   }
   .a-nav-link[aria-current="page"]::before {
     content: "";
     position: absolute;
     left: -0.75rem;
-    top: 0.45rem;
-    bottom: 0.45rem;
+    top: 0.55rem;
+    bottom: 0.55rem;
     width: 3px;
     border-radius: 0 3px 3px 0;
-    background: var(--color-lime-400);
+    background: var(--a-coral);
   }
 
-  /* Water-level gauge (park capacity): the fill is the water, its top edge ripples. */
+  /*
+   * Water-level gauge (park capacity): a dark navy tile, the fill is the water and its top
+   * edge ripples. Numbers sit on top in white.
+   */
   .a-gauge {
     position: relative;
     overflow: hidden;
-    background: linear-gradient(#e9f4f6, #dcecef);
-    border-radius: 4px;
+    isolation: isolate;
+    background: var(--a-navy);
+    border-radius: 20px;
+    box-shadow: var(--a-shadow);
   }
   .a-gauge-water {
     position: absolute;
     inset: auto 0 0 0;
-    background: linear-gradient(180deg, #3db6bf, #0b7f8c);
+    background: linear-gradient(180deg, #0f80a4 0%, #08627f 100%);
     transition: height 0.9s cubic-bezier(0.22, 1, 0.36, 1);
   }
   .a-gauge-water::before,
@@ -910,7 +1002,7 @@
     height: 10px;
     background-repeat: repeat-x;
     background-size: 50% 100%;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 10' preserveAspectRatio='none'%3E%3Cpath d='M0 10 C20 0 40 0 60 5 S100 10 120 0 V10 Z' fill='%233db6bf'/%3E%3C/svg%3E");
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 10' preserveAspectRatio='none'%3E%3Cpath d='M0 10 C20 0 40 0 60 5 S100 10 120 0 V10 Z' fill='%230f80a4'/%3E%3C/svg%3E");
     animation: a-ripple 9s linear infinite;
   }
   .a-gauge-water::after {
@@ -927,9 +1019,9 @@
 
   /* Skeleton shimmer for loading states. */
   .a-skel {
-    background: linear-gradient(90deg, #e3edef 25%, #eef5f6 50%, #e3edef 75%);
+    background: linear-gradient(90deg, #e3edf1 25%, #eef5f7 50%, #e3edf1 75%);
     background-size: 200% 100%;
-    border-radius: 3px;
+    border-radius: 10px;
     animation: a-shimmer 1.4s ease-in-out infinite;
   }
   @keyframes a-shimmer {
@@ -942,14 +1034,21 @@
     margin: auto;
     padding: 0;
     border: 0;
-    border-radius: 4px;
+    border-radius: 20px;
     width: min(32rem, calc(100vw - 2rem));
     max-height: calc(100svh - 2rem);
     color: var(--color-ink);
-    box-shadow: 0 24px 60px -12px rgb(7 31 54 / 0.45);
+    box-shadow: 0 30px 70px -16px rgb(5 40 58 / 0.5);
   }
   dialog.a-dialog::backdrop {
-    background: rgb(7 31 54 / 0.5);
+    background: rgb(3 27 40 / 0.55);
+    backdrop-filter: blur(2px);
+  }
+
+  /* Login: the hotel photo under a navy wash that keeps the copy legible. */
+  .a-auth-veil {
+    background:
+      linear-gradient(180deg, rgb(3 27 40 / 0.72) 0%, rgb(3 27 40 / 0.18) 38%, rgb(3 27 40 / 0.9) 100%);
   }
 }
 
@@ -959,7 +1058,9 @@
   .a-skel {
     animation: none;
   }
-  .a-gauge-water {
+  .a-gauge-water,
+  .a-btn,
+  .a-input {
     transition: none;
   }
 }

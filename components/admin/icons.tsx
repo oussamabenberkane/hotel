@@ -108,3 +108,20 @@ export const UserIcon = (p: P) => (
     <path d="M5 20c.6-3.6 3.2-5.5 7-5.5s6.4 1.9 7 5.5" />
   </Icon>
 );
+export const ExternalIcon = (p: P) => (
+  <Icon {...p}>
+    <path d="M7 17 17 7M9 7h8v8" />
+  </Icon>
+);
+export const GlobeIcon = (p: P) => (
+  <Icon {...p}>
+    <circle cx="12" cy="12" r="8.500" />
+    <path d="M3.500 12h17M12 3.500c2.500 2.500 3.500 5.300 3.500 8.500S14.500 18 12 20.500C9.500 18 8.500 15.200 8.500 12S9.500 6 12 3.500Z" />
+  </Icon>
+);
+export const LockIcon = (p: P) => (
+  <Icon {...p}>
+    <rect x="5" y="11" width="14" height="9" rx="2.500" />
+    <path d="M8 11V8a4 4 0 0 1 8 0v3M12 15v2" />
+  </Icon>
+);

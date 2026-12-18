@@ -52,11 +52,7 @@ export function SidebarNav({ role, counts }: { role: UserRole; counts: NavCounts
     <nav aria-label="Navigation principale" className="flex flex-col gap-5">
       {groups.map((group, index) => (
         <div key={group.label ?? index} className="flex flex-col gap-0.5">
-          {group.label ? (
-            <p className="mt-1 mb-1 px-3 text-[0.8125rem] font-semibold text-[#7fa0ac] max-lg:sr-only">
-              {group.label}
-            </p>
-          ) : null}
+          {group.label ? <p className="a-nav-label max-lg:sr-only">{group.label}</p> : null}
           {group.items.map((item) => {
             const Icon = ICONS[item.icon];
             const count = item.badge ? counts[item.badge] : 0;
@@ -68,11 +64,11 @@ export function SidebarNav({ role, counts }: { role: UserRole; counts: NavCounts
                 aria-current={isCurrent(item, pathname) ? "page" : undefined}
                 title={item.label}
               >
-                <Icon className="size-5 shrink-0" />
+                <Icon className="size-[1.125rem] shrink-0" />
                 <span className="max-lg:sr-only">{item.label}</span>
                 {count > 0 ? (
                   <span
-                    className="text-accent-900 ml-auto min-w-6 rounded-full bg-lime-400 px-1.5 text-center text-xs font-bold max-lg:absolute max-lg:top-0.5 max-lg:right-0.5 max-lg:min-w-4 max-lg:px-1 max-lg:text-[0.6875rem]"
+                    className="ml-auto min-w-6 rounded-full bg-[var(--a-coral)] px-1.5 text-center text-xs font-bold text-white max-lg:absolute max-lg:top-0.5 max-lg:right-0.5 max-lg:min-w-4 max-lg:px-1 max-lg:text-[0.6875rem]"
                     aria-label={`${count} en attente`}
                   >
                     {count}

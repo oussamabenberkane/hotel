@@ -69,7 +69,7 @@ export default async function DayPassesPage({
             <li key={day.date}>
               <Link
                 href={`/admin/billets${withParams({}, { jour: day.date })}`}
-                className="block rounded-[3px] hover:bg-[#f6fbfb]"
+                className="block rounded-xl hover:bg-[#f6fbfb]"
                 title="Voir les demandes de ce jour"
               >
                 <p className="text-accent-800 text-sm font-semibold first-letter:uppercase">
@@ -92,7 +92,7 @@ export default async function DayPassesPage({
             className={`rounded-full border px-3.5 py-1.5 text-sm font-semibold transition-colors ${
               tab === t.value
                 ? "border-accent-800 bg-accent-800 text-white"
-                : "text-accent-800 hover:border-primary-500 border-[#b9ccd1] bg-white"
+                : "text-accent-800 hover:border-primary-500 border-[#cfdde4] bg-white"
             }`}
           >
             {t.label}
