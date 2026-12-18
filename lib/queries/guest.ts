@@ -3,7 +3,6 @@ import { getDb } from "@/lib/db";
 import {
   reservationEvents,
   reservationRooms,
-  reservations,
   roomTypes,
   rooms,
   type DayPassRequest,

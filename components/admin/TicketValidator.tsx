@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
   lookupTicketAction,
   markTicketUsedAction,
@@ -25,13 +25,14 @@ export function TicketValidator({ canHandle }: { canHandle: boolean }) {
   const [done, setDone] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [scanning, setScanning] = useState(false);
-  const [canScan, setCanScan] = useState(false);
+  // Camera scanning needs BarcodeDetector + getUserMedia; false on the server and before hydration.
+  const canScan = useSyncExternalStore(
+    () => () => {},
+    () => "BarcodeDetector" in window && Boolean(navigator.mediaDevices?.getUserMedia),
+    () => false,
+  );
   const video = useRef<HTMLVideoElement>(null);
   const stream = useRef<MediaStream | null>(null);
-
-  useEffect(() => {
-    setCanScan("BarcodeDetector" in window && Boolean(navigator.mediaDevices?.getUserMedia));
-  }, []);
 
   const search = useCallback(async (input: string) => {
     setError(null);
