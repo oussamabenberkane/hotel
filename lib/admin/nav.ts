@@ -3,7 +3,7 @@ import type { Permission } from "@/lib/authz";
 export type AdminNavItem = {
   href: string;
   label: string;
-  icon: "home" | "inbox" | "plus" | "bed" | "ticket" | "sliders" | "users" | "layers";
+  icon: "home" | "inbox" | "plus" | "bed" | "ticket" | "sliders" | "users" | "layers" | "wallet";
   /** Hidden for roles without this permission (the server enforces it anyway). */
   permission?: Permission;
   /** Match nested routes too. */
@@ -65,6 +65,29 @@ export const ADMIN_NAV: AdminNavGroup[] = [
         permission: "roomTypes.edit",
       },
       { href: "/admin/equipe", label: "Équipe", icon: "users", permission: "users.manage" },
+    ],
+  },
+  {
+    label: "Finances",
+    items: [
+      {
+        href: "/admin/finances",
+        label: "Vue d’ensemble",
+        icon: "wallet",
+        permission: "finances.manage",
+      },
+      {
+        href: "/admin/finances/journal",
+        label: "Journal",
+        icon: "inbox",
+        permission: "finances.manage",
+      },
+      {
+        href: "/admin/finances/a-encaisser",
+        label: "À encaisser",
+        icon: "ticket",
+        permission: "finances.manage",
+      },
     ],
   },
 ];

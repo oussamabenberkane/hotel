@@ -26,6 +26,7 @@ export const PERMISSIONS = {
   "prices.edit": ["owner"],
   "settings.edit": ["owner", "admin"],
   "users.manage": ["owner"],
+  "finances.manage": ["owner"], // payments, expenses and every money figure
 } as const satisfies Record<string, readonly UserRole[]>;
 
 export type Permission = keyof typeof PERMISSIONS;

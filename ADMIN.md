@@ -20,6 +20,9 @@ role cannot do.
 | `/admin/parametres`            | owner               | Park capacity, season, hours, check-in/out times, day-pass and room prices, audit log  |
 | `/admin/types-de-chambre`      | owner               | Edit room types, add / deactivate rooms                                                |
 | `/admin/equipe`                | owner               | Create receptionists, deactivate / reactivate, reset password                          |
+| `/admin/finances`              | owner               | Finances: net result of the month, 12-month cash flow, receipts by method, expenses by category |
+| `/admin/finances/journal`      | owner               | Ledger of payments and expenses; add an expense, void a line (kept, struck through)            |
+| `/admin/finances/a-encaisser`  | owner               | Confirmed stays and tickets not paid in full; record a payment                                 |
 | `/admin/acces-refuse`          | -                   | Where a receptionist lands on an owner-only page                                       |
 | any other `/admin/...`         | signed in           | Staff 404 inside the shell                                                             |
 

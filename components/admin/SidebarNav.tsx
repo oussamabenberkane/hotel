@@ -10,6 +10,7 @@ import {
   HomeIcon,
   InboxIcon,
   LayersIcon,
+  WalletIcon,
   PlusIcon,
   SlidersIcon,
   TicketIcon,
@@ -25,6 +26,7 @@ const ICONS = {
   sliders: SlidersIcon,
   users: UsersIcon,
   layers: LayersIcon,
+  wallet: WalletIcon,
 } as const;
 
 export type NavCounts = { pendingReservations: number; pendingDayPasses: number };

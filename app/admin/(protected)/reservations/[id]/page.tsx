@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { GuestLinkPanel } from "@/components/admin/GuestLinkPanel";
 import { MarkNotesSeen } from "@/components/admin/GuestNotesPanel";
 import { ReservationActions } from "@/components/admin/ReservationActions";
+import { PaymentsPanel } from "@/components/admin/finance/PaymentsPanel";
 import { PageHeader, Panel, StatusBadge } from "@/components/admin/ui";
 import {
   eventLabel,
@@ -11,9 +12,10 @@ import {
   sourceLabel,
 } from "@/lib/admin/labels";
 import { can, requirePagePermission } from "@/lib/authz";
-import { formatLong, nightsBetween } from "@/lib/dates";
+import { formatLong, nightsBetween, todayInAlgiers } from "@/lib/dates";
 import { formatDA } from "@/lib/format";
 import { linkForReservation } from "@/lib/domain/guest-access";
+import { getReservationMoney } from "@/lib/queries/admin/finance";
 import { getReservationDetail } from "@/lib/queries/admin/reservations";
 
 export const metadata = { title: "Réservation" };
@@ -43,6 +45,10 @@ export default async function ReservationPage({ params }: { params: Promise<{ id
   if (!detail) notFound();
   const { reservation: r, roomType } = detail;
   const nights = nightsBetween(r.checkIn, r.checkOut);
+  // Money is owner only: fetched and rendered for the owner and nobody else.
+  const money = can(user.role, "finances.manage")
+    ? await getReservationMoney(r.id, r.quotedTotalDzd)
+    : null;
 
   return (
     <>
@@ -140,6 +146,16 @@ export default async function ReservationPage({ params }: { params: Promise<{ id
               </div>
             ) : null}
           </Panel>
+
+          {money ? (
+            <PaymentsPanel
+              reservationId={r.id}
+              label={`${r.reference} · ${r.fullName}`}
+              money={money}
+              today={todayInAlgiers()}
+              canReceive={!["declined", "cancelled"].includes(r.status)}
+            />
+          ) : null}
 
           {detail.guestNotes.length > 0 ? (
             <Panel title="Messages du client" description="Écrits depuis son lien « Mon séjour ».">

@@ -125,3 +125,10 @@ export const LockIcon = (p: P) => (
     <path d="M8 11V8a4 4 0 0 1 8 0v3M12 15v2" />
   </Icon>
 );
+
+export const WalletIcon = (p: P) => (
+  <Icon {...p}>
+    <path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H18v3M4 7.5V17a2 2 0 0 0 2 2h13a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1H6.5A2.5 2.5 0 0 1 4 7.5z" />
+    <circle cx="16" cy="13.5" r="1.1" />
+  </Icon>
+);

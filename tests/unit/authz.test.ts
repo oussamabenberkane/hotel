@@ -30,6 +30,7 @@ const EXPECTED: Record<Permission, { owner: boolean; admin: boolean; receptionis
   "prices.edit": { owner: true, admin: false, receptionist: false },
   "settings.edit": { owner: true, admin: true, receptionist: false },
   "users.manage": { owner: true, admin: false, receptionist: false },
+  "finances.manage": { owner: true, admin: false, receptionist: false },
 };
 
 beforeEach(() => {

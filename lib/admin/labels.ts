@@ -1,5 +1,7 @@
 import type {
   DayPassStatus,
+  ExpenseCategory,
+  PaymentMethod,
   ReservationSource,
   ReservationStatus,
   RoomStatus,
@@ -101,4 +103,21 @@ export const SETTING_LABELS: Record<string, string> = {
   "daypass.prices": "Tarifs des billets journée",
   "hotel.check_in_time": "Heure d’arrivée",
   "hotel.check_out_time": "Heure de départ",
+};
+
+export const paymentMethodLabel: Record<PaymentMethod, string> = {
+  cash: "Espèces",
+  card: "Carte",
+  transfer: "Virement",
+  baridimob: "BaridiMob",
+};
+
+export const expenseCategoryLabel: Record<ExpenseCategory, string> = {
+  salaries: "Salaires",
+  supplies: "Approvisionnement",
+  utilities: "Eau, électricité, gaz",
+  maintenance: "Entretien et réparations",
+  marketing: "Communication",
+  taxes: "Impôts et taxes",
+  other: "Autres",
 };
