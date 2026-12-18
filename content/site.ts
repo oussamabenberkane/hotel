@@ -1,52 +1,105 @@
 /**
- * Site-wide copy and facts. Every value marked TODO is a placeholder to be
- * replaced with real hotel information before launch.
+ * Single source of truth for every hotel fact: identity, contact, location,
+ * hours, socials, prices and park features. Nothing else in the codebase
+ * should hard-code these.
+ *
+ * Every value marked `// VERIFY` is unconfirmed placeholder data. The
+ * production build (`scripts/check-site.mjs`) fails while any value here still
+ * contains "example" or "00 00 00". Keep this file free of imports so that
+ * script can load it directly.
  */
+
+/**
+ * Public base URL. NEXT_PUBLIC_SITE_URL wins; on Vercel, the production
+ * domain is the fallback. localhost only ever applies to local development
+ * (the production build check rejects it).
+ */
+function resolveSiteUrl(): string {
+  const explicit = process.env.NEXT_PUBLIC_SITE_URL?.trim();
+  if (explicit) return explicit.replace(/\/+$/, "");
+  const vercel = process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim();
+  if (vercel) return `https://${vercel.replace(/^https?:\/\//, "").replace(/\/+$/, "")}`;
+  return "http://localhost:3000";
+}
+
+// VERIFY: approximate Melbou coordinates, replace with the hotel's exact position.
+const latitude = 36.6406;
+const longitude = 5.3569;
 
 export const site = {
   name: "Aquahotel",
   locale: "fr-FR",
-  /** Base URL, overridden by NEXT_PUBLIC_SITE_URL in production. */
-  url: process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000",
+  url: resolveSiteUrl(),
   title: "Aquahotel – Hôtel et parc aquatique à Melbou, Béjaïa",
   description:
-    "Hôtel avec parc aquatique à Melbou, sur la côte de Béjaïa. Demandez votre réservation en ligne, paiement sur place, ou réservez vos billets pour la journée.",
+    "Hôtel avec parc aquatique à Melbou, sur la côte de Béjaïa. Demandez votre réservation en ligne ou vos billets pour la journée : l’hôtel confirme, vous payez à l’arrivée.",
   contact: {
-    // TODO: real address, phone and email.
-    streetAddress: "Route de la Corniche, Melbou",
-    postalCode: "06000",
+    streetAddress: "Route de la Corniche, Melbou", // VERIFY
+    postalCode: "06000", // VERIFY
     locality: "Melbou",
     region: "Béjaïa",
     country: "Algérie",
     countryCode: "DZ",
-    phone: "+213 34 00 00 00",
-    phoneHref: "tel:+21334000000",
-    email: "contact@aquahotel.example",
-    // TODO: replace with the hotel's real coordinates (approximate Melbou).
-    latitude: 36.6406,
-    longitude: 5.3569,
-    mapsUrl: "https://www.google.com/maps/search/?api=1&query=Melbou%2C%20B%C3%A9ja%C3%AFa",
+    phone: "+213 34 00 00 00", // VERIFY
+    phoneHref: "tel:+21334000000", // VERIFY (keep in sync with phone)
+    email: "contact@aquahotel.example", // VERIFY
+    latitude,
+    longitude,
+    /** "Itinéraire" link: directions to the coordinates above. */
+    mapsUrl: `https://www.google.com/maps/dir/?api=1&destination=${latitude},${longitude}`,
+  },
+  /** Machine-readable check-in / check-out (JSON-LD, FAQ). */
+  times: {
+    checkIn: "14:00", // VERIFY
+    checkOut: "12:00", // VERIFY
   },
   hours: [
-    { label: "Réception", value: "24 h/24, 7 j/7" },
-    { label: "Arrivée (check-in)", value: "à partir de 14 h" },
-    { label: "Départ (check-out)", value: "avant 12 h" },
-    { label: "Parc aquatique", value: "10 h – 18 h, en saison" },
+    { label: "Réception", value: "24 h/24, 7 j/7" }, // VERIFY
+    { label: "Arrivée (check-in)", value: "à partir de 14 h" }, // VERIFY
+    { label: "Départ (check-out)", value: "avant 12 h" }, // VERIFY
+    { label: "Parc aquatique", value: "10 h – 18 h, en saison" }, // VERIFY
   ],
+  /** Social profiles. A network renders only when `href` is a non-empty URL. */
   social: [
-    // TODO: real profile URLs. Entries with href "#" render as disabled placeholders.
-    { label: "Facebook", href: "#" },
-    { label: "Instagram", href: "#" },
-    { label: "TikTok", href: "#" },
+    { label: "Facebook", href: "" }, // VERIFY
+    { label: "Instagram", href: "" }, // VERIFY
+    { label: "TikTok", href: "" }, // VERIFY
   ],
+  /** All amounts in DZD. */
+  prices: {
+    /** Per night, "from" price, keyed by room slug (see content/rooms.ts). */
+    rooms: {
+      classique: 12000, // VERIFY
+      "vue-mer": 16500, // VERIFY
+      familiale: 21000, // VERIFY
+      suite: 29000, // VERIFY
+    },
+    /** Day passes, keyed by pass id (see content/park.ts). */
+    dayPasses: {
+      adult: 1500, // VERIFY
+      child: 1000, // VERIFY
+      family: 4500, // VERIFY
+    },
+  },
+  parkFeatures: {
+    // VERIFY: the actual attractions on site.
+    activities: ["Toboggans", "Bassin enfants", "Piscine à courant", "Transats et ombrages"],
+    // VERIFY: what is really included for hotel guests.
+    includedForGuests: [
+      "Accès illimité pendant tout votre séjour",
+      "Serviettes et casiers à disposition",
+      "Entrée prioritaire le matin",
+    ],
+  },
 } as const;
 
 export const ctas = {
   primary: "Demander une réservation",
-  secondary: "Billets parc aquatique",
+  secondary: "Demander des billets",
   roomRequest: "Demander cette chambre",
 } as const;
 
+/** Full anchor list. Use `getNav()` (lib/nav.ts) to render: it hides empty sections. */
 export const nav = [
   { label: "Chambres", href: "#chambres" },
   { label: "Parc aquatique", href: "#parc" },
@@ -56,6 +109,8 @@ export const nav = [
   { label: "FAQ", href: "#faq" },
   { label: "Contact", href: "#contact" },
 ] as const;
+
+export type NavItem = { label: string; href: string };
 
 export const hero = {
   title: "Dormez au bord de la Méditerranée, nagez toute la journée.",

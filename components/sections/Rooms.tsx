@@ -1,5 +1,5 @@
 import { ctas } from "@/content/site";
-import { rooms, roomsSection } from "@/content/rooms";
+import { roomsSection, type Room } from "@/content/rooms";
 import { Container } from "@/components/ui/Container";
 import { CheckIcon, UsersIcon } from "@/components/ui/icons";
 import { ImageSlot, type ImageTone } from "@/components/ui/ImageSlot";
@@ -10,7 +10,7 @@ import { RequestRoomButton } from "./RequestRoomButton";
 
 const tones: ImageTone[] = ["lagon", "sand", "lagon", "deep"];
 
-export function Rooms() {
+export function Rooms({ rooms }: { rooms: Room[] }) {
   return (
     <section id="chambres" aria-labelledby="chambres-title" className="bg-sand-50 section-y">
       <Container>
@@ -33,7 +33,7 @@ export function Rooms() {
                   label={room.imageLabel}
                   ratio="16/10"
                   tone={tones[index % tones.length]}
-                  sizes="(min-width: 1280px) 22vw, (min-width: 640px) 45vw, 100vw"
+                  sizes="(min-width: 1280px) 25vw, (min-width: 640px) 50vw, 100vw"
                   className="xl:max-h-[19svh]"
                 />
                 <h3 className="font-display text-accent-800 mt-4 text-2xl font-medium">

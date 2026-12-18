@@ -1,10 +1,11 @@
 /**
  * Reviews source. Single swap point: `getReviews()`.
  *
- * DEV-ONLY SAMPLE DATA: every review below is invented and carries
- * `sample: true`. The UI shows a visible "Avis d’exemple" flag on each one.
- * To go live: replace SAMPLE_REVIEWS with real reviews (without `sample`),
- * or delete the array and return [] (the section then hides itself).
+ * Add genuine reviews to REAL_REVIEWS. The sample reviews are invented
+ * (`sample: true`, shown with an "Avis d’exemple" flag) and render only when
+ * SHOW_SAMPLE_REVIEWS=true (when unset: shown in development, never in
+ * production) and no real review exists. With nothing to show, the section and
+ * its nav link are hidden.
  */
 export type Review = {
   id: string;
@@ -16,6 +17,9 @@ export type Review = {
   date: string;
   sample?: true;
 };
+
+/** Genuine guest reviews. Empty until the hotel supplies some. */
+const REAL_REVIEWS: Review[] = [];
 
 const SAMPLE_REVIEWS: Review[] = [
   {
@@ -47,8 +51,15 @@ const SAMPLE_REVIEWS: Review[] = [
   },
 ];
 
+function showSamples(): boolean {
+  const flag = process.env.SHOW_SAMPLE_REVIEWS?.trim().toLowerCase();
+  if (flag) return flag === "true";
+  return process.env.NODE_ENV !== "production";
+}
+
 export function getReviews(): Review[] {
-  return SAMPLE_REVIEWS;
+  if (REAL_REVIEWS.length > 0) return REAL_REVIEWS;
+  return showSamples() ? SAMPLE_REVIEWS : [];
 }
 
 export const reviewsSection = {

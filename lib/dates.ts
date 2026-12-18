@@ -78,3 +78,19 @@ export const formatWeekday = (iso: string) => format(iso, { weekday: "long" });
 
 /** "juillet 2026" */
 export const formatMonth = (iso: string) => format(iso, { month: "long", year: "numeric" });
+
+/** Whole nights between two ISO dates (`to` − `from`). */
+export function nightsBetween(from: string, to: string): number {
+  const ms = Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`);
+  return Math.round(ms / 86_400_000);
+}
+
+/** Today's date (YYYY-MM-DD) in the hotel's time zone (Africa/Algiers). */
+export function todayInAlgiers(now: Date = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Africa/Algiers",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(now);
+}

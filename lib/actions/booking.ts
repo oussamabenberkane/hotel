@@ -1,15 +1,13 @@
 "use server";
 
-import { createHash } from "node:crypto";
-import { headers } from "next/headers";
 import { and, count, eq, gt } from "drizzle-orm";
 import { bookingSection, reservationPage } from "@/content/booking";
-import { rooms } from "@/content/rooms";
+import { hashedClientIp, RATE_LIMIT_MAX, RATE_LIMIT_WINDOW_MS } from "@/lib/client-ip";
 import { getDb } from "@/lib/db";
-import { bookingRequests } from "@/lib/db/schema";
+import { reservations, roomTypes } from "@/lib/db/schema";
+import { createReservation } from "@/lib/domain/reservations";
 import { firstBlockedNight } from "@/lib/availability";
 import { queryBlockedRanges } from "@/lib/data/blocked-dates";
-import { notify } from "@/lib/notify";
 import {
   bookingSchema,
   fieldErrorsFromZod,
@@ -33,18 +31,6 @@ export type BookingResult =
   | { ok: true; recap: BookingRecap }
   | { ok: false; message: string; fieldErrors?: BookingFieldErrors };
 
-/** Relaxed limit: this many requests per IP per window. */
-const RATE_LIMIT_MAX = 5;
-const RATE_LIMIT_WINDOW_MS = 60 * 60 * 1000;
-
-async function hashedClientIp(): Promise<string | null> {
-  const h = await headers();
-  const ip = h.get("x-forwarded-for")?.split(",")[0]?.trim() || h.get("x-real-ip")?.trim();
-  if (!ip) return null;
-  const salt = process.env.IP_HASH_SALT || "aquahotel-dev-salt";
-  return createHash("sha256").update(`${salt}:${ip}`).digest("hex");
-}
-
 export async function submitBookingRequest(
   input: BookingInput,
   honeypot: string,
@@ -58,7 +44,6 @@ export async function submitBookingRequest(
     };
   }
   const data = parsed.data;
-  const roomName = rooms.find((room) => room.slug === data.roomType)?.name ?? null;
 
   // Bots fill the hidden field: pretend success and store nothing.
   if (honeypot.trim() !== "") {
@@ -73,7 +58,7 @@ export async function submitBookingRequest(
         checkOut: data.checkOut,
         adults: data.adults,
         children: data.children,
-        roomName,
+        roomName: null,
       },
     };
   }
@@ -96,41 +81,39 @@ export async function submitBookingRequest(
       const since = new Date(Date.now() - RATE_LIMIT_WINDOW_MS);
       const [row] = await db
         .select({ total: count() })
-        .from(bookingRequests)
-        .where(and(eq(bookingRequests.ipHash, ipHash), gt(bookingRequests.createdAt, since)));
+        .from(reservations)
+        .where(and(eq(reservations.ipHash, ipHash), gt(reservations.createdAt, since)));
       if ((row?.total ?? 0) >= RATE_LIMIT_MAX) {
         return { ok: false, message: bookingSection.rateLimited };
       }
     }
 
-    const [created] = await db
-      .insert(bookingRequests)
-      .values({
-        fullName: data.fullName,
-        email: data.email,
-        phone: data.phone,
-        checkIn: data.checkIn,
-        checkOut: data.checkOut,
-        adults: data.adults,
-        children: data.children,
-        roomType: data.roomType ?? null,
-        message: data.message ?? null,
-        ipHash,
-      })
-      .returning();
-
-    if (!created) throw new Error("Insert returned no row");
-
-    try {
-      await notify({ type: "booking_request.created", booking: created });
-    } catch (error) {
-      console.error("notify() failed", error);
+    let roomTypeId: string | null = null;
+    if (data.roomType) {
+      const [type] = await db
+        .select({ id: roomTypes.id })
+        .from(roomTypes)
+        .where(and(eq(roomTypes.slug, data.roomType), eq(roomTypes.isActive, true)));
+      if (!type) {
+        return {
+          ok: false,
+          message: bookingSection.fixErrors,
+          fieldErrors: { roomType: "Ce type de chambre n’existe pas." },
+        };
+      }
+      roomTypeId = type.id;
     }
+
+    const { reservation: created, roomName } = await createReservation({
+      ...data,
+      roomTypeId,
+      ipHash,
+    });
 
     return {
       ok: true,
       recap: {
-        reference: created.id.slice(0, 8).toUpperCase(),
+        reference: created.reference,
         fullName: created.fullName,
         email: created.email,
         phone: created.phone,

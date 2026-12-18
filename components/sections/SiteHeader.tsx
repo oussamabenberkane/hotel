@@ -1,11 +1,13 @@
 import Link from "next/link";
-import { ctas, nav, site } from "@/content/site";
+import { ctas, site } from "@/content/site";
+import { getNav } from "@/lib/nav";
 import { Button } from "@/components/ui/Button";
 import { Container } from "@/components/ui/Container";
 import { Logo } from "@/components/ui/Logo";
 import { MobileMenu } from "./MobileMenu";
 
 export function SiteHeader() {
+  const nav = getNav();
   return (
     <header className="border-primary-100 sticky top-0 z-40 border-b bg-white/95">
       <Container className="flex h-16 items-center justify-between gap-4 xl:h-[4.5rem]">
@@ -32,7 +34,7 @@ export function SiteHeader() {
           <div className="hidden sm:block">
             <Button href="/reservation">{ctas.primary}</Button>
           </div>
-          <MobileMenu />
+          <MobileMenu nav={nav} />
         </div>
       </Container>
     </header>

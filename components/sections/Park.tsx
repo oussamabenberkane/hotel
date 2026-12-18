@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { park } from "@/content/park";
+import type { DayPassPrices } from "@/lib/domain/pricing";
 import { ctas } from "@/content/site";
 import { Button } from "@/components/ui/Button";
 import { Caustics } from "@/components/ui/Caustics";
@@ -12,7 +13,7 @@ import { Wave } from "@/components/ui/Wave";
 import { formatDA } from "@/lib/format";
 
 /** The page's one bold moment: the park as a deep-water section with drifting caustic light. */
-export function Park() {
+export function Park({ prices }: { prices: DayPassPrices }) {
   return (
     <section
       id="parc"
@@ -88,7 +89,7 @@ export function Park() {
                     <span className="text-primary-100 text-sm">{pass.detail}</span>
                   </span>
                   <span className="font-display text-primary-200 text-2xl font-medium">
-                    {formatDA(pass.price)}
+                    {formatDA(prices[pass.id])}
                   </span>
                 </li>
               ))}

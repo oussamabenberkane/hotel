@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { reservationPage } from "@/content/booking";
 import { ReservationExperience } from "@/components/reservation/ReservationExperience";
+import { getCatalog } from "@/lib/data/catalog";
 import { getBlockedRanges, horizonEnd } from "@/lib/data/blocked-dates";
 import { parsePrefill } from "@/lib/reservation-params";
 import { todayInAlgiers } from "@/lib/validation/booking";
@@ -24,15 +25,26 @@ export default async function ReservationPage({
 }) {
   const today = todayInAlgiers();
   const maxDate = horizonEnd(today);
-  const [params, { ranges, degraded }] = await Promise.all([searchParams, getBlockedRanges(today)]);
+  const [params, { ranges, degraded }, catalog] = await Promise.all([
+    searchParams,
+    getBlockedRanges(today),
+    getCatalog(),
+  ]);
 
   return (
     <ReservationExperience
+      rooms={catalog.rooms}
       blocked={ranges}
       degraded={degraded}
       today={today}
       maxDate={maxDate}
-      prefill={parsePrefill(params, today, maxDate, ranges)}
+      prefill={parsePrefill(
+        params,
+        today,
+        maxDate,
+        ranges,
+        catalog.rooms.map((room) => room.slug),
+      )}
     />
   );
 }

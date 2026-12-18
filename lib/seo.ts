@@ -1,10 +1,10 @@
 import { park } from "@/content/park";
-import { rooms } from "@/content/rooms";
 import { site } from "@/content/site";
 
 /** schema.org Hotel markup for the landing page. */
-export function hotelJsonLd() {
+export function hotelJsonLd(roomTypeCount: number) {
   const { contact } = site;
+  const sameAs = site.social.map((s) => s.href).filter(Boolean);
   return {
     "@context": "https://schema.org",
     "@type": "Hotel",
@@ -15,8 +15,8 @@ export function hotelJsonLd() {
     telephone: contact.phone,
     email: contact.email,
     inLanguage: "fr-FR",
-    checkinTime: "14:00",
-    checkoutTime: "12:00",
+    checkinTime: site.times.checkIn,
+    checkoutTime: site.times.checkOut,
     petsAllowed: false,
     address: {
       "@type": "PostalAddress",
@@ -41,7 +41,7 @@ export function hotelJsonLd() {
         value: true,
       })),
     ],
-    numberOfRooms: rooms.length,
-    // TODO: add `sameAs` with real social profile URLs once they exist.
+    numberOfRooms: roomTypeCount,
+    ...(sameAs.length > 0 ? { sameAs } : {}),
   };
 }

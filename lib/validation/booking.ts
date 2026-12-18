@@ -1,24 +1,11 @@
 import { z } from "zod";
-import { rooms } from "@/content/rooms";
-
-/** Today's date (YYYY-MM-DD) in the hotel's time zone. */
-export function todayInAlgiers(now: Date = new Date()): string {
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Africa/Algiers",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(now);
-}
+import { isValidISO, nightsBetween, todayInAlgiers } from "@/lib/dates";
 
 export const MAX_NIGHTS = 60;
-const ROOM_SLUGS: string[] = rooms.map((room) => room.slug);
-const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Choisissez une date valide.");
-
-function nightsBetween(from: string, to: string): number {
-  const ms = Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`);
-  return Math.round(ms / 86_400_000);
-}
+export const isoDate = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Choisissez une date valide.")
+  .refine(isValidISO, "Choisissez une date valide.");
 
 export const bookingSchema = z
   .object({
@@ -53,7 +40,7 @@ export const bookingSchema = z
       .trim()
       .optional()
       .transform((value) => (value ? value : undefined))
-      .refine((value) => value === undefined || ROOM_SLUGS.includes(value), {
+      .refine((value) => value === undefined || /^[a-z0-9-]{1,60}$/.test(value), {
         message: "Ce type de chambre n’existe pas.",
       }),
     message: z
@@ -108,4 +95,4 @@ export function fieldErrorsFromZod(error: z.ZodError): BookingFieldErrors {
   return result;
 }
 
-export { nightsBetween };
+export { nightsBetween, todayInAlgiers };

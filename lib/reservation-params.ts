@@ -1,4 +1,3 @@
-import { rooms } from "@/content/rooms";
 import { firstBlockedNight, type BlockedRange } from "@/lib/availability";
 import { addDays, isValidISO } from "@/lib/dates";
 import { MAX_NIGHTS, nightsBetween } from "@/lib/validation/booking";
@@ -32,6 +31,7 @@ export function parsePrefill(
   today: string,
   horizon: string,
   blocked: readonly BlockedRange[],
+  roomSlugs: readonly string[],
 ): ReservationPrefill {
   let checkIn = one(params.checkIn);
   let checkOut = one(params.checkOut);
@@ -61,6 +61,6 @@ export function parsePrefill(
     checkOut,
     adults: count(one(params.adults), 1, 10, 2),
     children: count(one(params.children), 0, 10, 0),
-    roomType: rooms.some((r) => r.slug === room) ? room : "",
+    roomType: roomSlugs.includes(room) ? room : "",
   };
 }

@@ -1,12 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ctas, nav } from "@/content/site";
+import { ctas, type NavItem } from "@/content/site";
 import { Button } from "@/components/ui/Button";
 import { CloseIcon, MenuIcon } from "@/components/ui/icons";
 
 /** Hamburger + drawer. Uses a native <dialog> for focus trapping and Escape. */
-export function MobileMenu() {
+export function MobileMenu({ nav }: { nav: NavItem[] }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
 

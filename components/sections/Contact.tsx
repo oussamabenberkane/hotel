@@ -2,11 +2,25 @@ import { site } from "@/content/site";
 import { Button } from "@/components/ui/Button";
 import { Container } from "@/components/ui/Container";
 import { ClockIcon, MailIcon, PhoneIcon, PinIcon } from "@/components/ui/icons";
-import { ImageSlot } from "@/components/ui/ImageSlot";
 import { Reveal } from "@/components/ui/Reveal";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 
 const { contact } = site;
+
+/** OpenStreetMap embed centred on the hotel, with a marker. */
+const MAP_SPAN = 0.006;
+const osmEmbedUrl = `https://www.openstreetmap.org/export/embed.html?${new URLSearchParams({
+  bbox: [
+    contact.longitude - MAP_SPAN * 1.5,
+    contact.latitude - MAP_SPAN,
+    contact.longitude + MAP_SPAN * 1.5,
+    contact.latitude + MAP_SPAN,
+  ]
+    .map((n) => n.toFixed(5))
+    .join(","),
+  layer: "mapnik",
+  marker: `${contact.latitude},${contact.longitude}`,
+})}`;
 
 export function Contact() {
   return (
@@ -67,13 +81,15 @@ export function Contact() {
           </div>
 
           <div>
-            <ImageSlot
-              label="Carte : à intégrer (Google Maps ou OpenStreetMap)"
-              ratio="4/3"
-              tone="sand"
-              shape="rounded"
-              className="lg:max-h-[38svh]"
-            />
+            <div className="bg-sand-100 aspect-[4/3] w-full overflow-hidden lg:max-h-[38svh]">
+              <iframe
+                src={osmEmbedUrl}
+                title={`Carte : ${site.name}, ${contact.locality}`}
+                loading="lazy"
+                referrerPolicy="no-referrer"
+                className="size-full border-0"
+              />
+            </div>
             <div className="mt-4">
               <Button
                 href={contact.mapsUrl}

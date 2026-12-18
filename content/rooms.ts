@@ -1,7 +1,9 @@
+import { site } from "@/content/site";
+
 /**
  * Rooms. Shaped like a future `rooms` DB table: slug is the stable key, and
- * `fromPrice` is a number in DZD so it can be formatted anywhere.
- * TODO: all names, descriptions and prices are placeholders.
+ * `fromPrice` is a number in DZD so it can be formatted anywhere; the amounts
+ * live in content/site.ts. TODO: names and descriptions are placeholders.
  */
 export type Room = {
   slug: string;
@@ -23,7 +25,7 @@ export const rooms: Room[] = [
     name: "Chambre Classique",
     description: "Lumineuse et calme, avec lit double, climatisation et salle d’eau privative.",
     capacity: 2,
-    fromPrice: 12000,
+    fromPrice: site.prices.rooms["classique"],
     features: ["Lit double", "Climatisation", "Wi-Fi"],
     image: "/images/rooms/classique.webp",
     imageLabel: "Chambre Classique",
@@ -33,7 +35,7 @@ export const rooms: Room[] = [
     name: "Chambre Vue mer",
     description: "Un balcon face à la baie pour le petit-déjeuner les yeux sur l’horizon.",
     capacity: 3,
-    fromPrice: 16500,
+    fromPrice: site.prices.rooms["vue-mer"],
     features: ["Balcon", "Vue sur la baie", "Climatisation"],
     image: "/images/rooms/vue-mer.webp",
     imageLabel: "Chambre Vue mer",
@@ -44,7 +46,7 @@ export const rooms: Room[] = [
     description:
       "Deux espaces de couchage et plus de place pour les valises, les bouées et les enfants.",
     capacity: 4,
-    fromPrice: 21000,
+    fromPrice: site.prices.rooms["familiale"],
     features: ["2 espaces couchage", "Coin salon", "Climatisation"],
     image: "/images/rooms/familiale.webp",
     imageLabel: "Chambre Familiale",
@@ -54,7 +56,7 @@ export const rooms: Room[] = [
     name: "Suite Terrasse",
     description: "Salon séparé et grande terrasse, à quelques pas des bassins du parc.",
     capacity: 4,
-    fromPrice: 29000,
+    fromPrice: site.prices.rooms["suite"],
     features: ["Salon séparé", "Grande terrasse", "Accès direct au parc"],
     image: "/images/rooms/suite.webp",
     imageLabel: "Suite Terrasse",

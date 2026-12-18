@@ -43,7 +43,7 @@ export function Hero() {
             shape="arch"
             tone="lagon"
             priority
-            sizes="(min-width: 1024px) 38vw, 100vw"
+            sizes="100vw"
           />
         </div>
 

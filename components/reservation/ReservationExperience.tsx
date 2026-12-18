@@ -2,7 +2,7 @@
 
 import { useRef, useState, useTransition } from "react";
 import { bookingSection, reservationPage } from "@/content/booking";
-import { rooms } from "@/content/rooms";
+import type { Room } from "@/content/rooms";
 import { ctas } from "@/content/site";
 import { Button } from "@/components/ui/Button";
 import { Container } from "@/components/ui/Container";
@@ -24,9 +24,9 @@ import { ReservationRecap } from "./ReservationRecap";
 
 const copy = bookingSection;
 const page = reservationPage;
-const cheapestRoom = Math.min(...rooms.map((room) => room.fromPrice));
 
 type Props = {
+  rooms: Room[];
   blocked: BlockedRange[];
   degraded: boolean;
   today: string;
@@ -41,7 +41,14 @@ type Values = ReservationPrefill & {
   message: string;
 };
 
-export function ReservationExperience({ blocked, degraded, today, maxDate, prefill }: Props) {
+export function ReservationExperience({
+  rooms,
+  blocked,
+  degraded,
+  today,
+  maxDate,
+  prefill,
+}: Props) {
   const [values, setValues] = useState<Values>({
     ...prefill,
     fullName: "",
@@ -65,7 +72,7 @@ export function ReservationExperience({ blocked, degraded, today, maxDate, prefi
   const nights =
     values.checkIn && values.checkOut ? nightsBetween(values.checkIn, values.checkOut) : 0;
   const room = rooms.find((r) => r.slug === values.roomType);
-  const nightly = room?.fromPrice ?? cheapestRoom;
+  const nightly = room?.fromPrice ?? Math.min(...rooms.map((r) => r.fromPrice));
   const total = nights * nightly;
 
   function setDates({ checkIn, checkOut }: DateRange) {

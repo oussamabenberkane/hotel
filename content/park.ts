@@ -1,4 +1,6 @@
-/** Aquatic park copy and day-pass data. TODO: placeholder prices, in DZD. */
+import { site } from "@/content/site";
+
+/** Aquatic park copy and day-pass labels. Prices and features live in content/site.ts. */
 export type DayPass = {
   id: "adult" | "child" | "family";
   label: string;
@@ -14,28 +16,81 @@ export const park = {
   imageLabel: "Photo : le parc aquatique",
   guests: {
     title: "Inclus pour les hôtes",
-    items: [
-      "Accès illimité pendant tout votre séjour",
-      "Serviettes et casiers à disposition",
-      "Entrée prioritaire le matin",
-    ],
+    items: site.parkFeatures.includedForGuests,
   },
   public: {
     title: "Billets à la journée",
-    intro: "Pas besoin de dormir à l’hôtel pour profiter du parc.",
-    priceNote: "Tarifs indicatifs, à confirmer.",
+    intro:
+      "Pas besoin de dormir à l’hôtel pour profiter du parc. Envoyez une demande : l’hôtel confirme, vous payez à l’arrivée.",
+    priceNote: "Tarifs par personne, confirmés par l’hôtel. Paiement à l’arrivée.",
   },
   passes: [
-    { id: "adult", label: "Adulte", detail: "dès 12 ans", price: 1500 },
-    { id: "child", label: "Enfant", detail: "de 3 à 11 ans", price: 1000 },
-    { id: "family", label: "Famille", detail: "2 adultes + 2 enfants", price: 4500 },
+    { id: "adult", label: "Adulte", detail: "dès 12 ans", price: site.prices.dayPasses.adult },
+    { id: "child", label: "Enfant", detail: "de 3 à 11 ans", price: site.prices.dayPasses.child },
+    {
+      id: "family",
+      label: "Famille",
+      detail: "2 adultes + 2 enfants",
+      price: site.prices.dayPasses.family,
+    },
   ] satisfies DayPass[],
-  activities: ["Toboggans", "Bassin enfants", "Piscine à courant", "Transats et ombrages"],
+  activities: site.parkFeatures.activities,
 } as const;
 
 export const ticketsPage = {
+  meta: {
+    title: "Demander des billets journée",
+    description:
+      "Demandez vos billets journée pour le parc aquatique d’Aquahotel à Melbou. L’hôtel confirme, vous payez à l’arrivée.",
+  },
   title: "Billets parc aquatique",
-  // TODO: day-pass purchase flow is out of scope for v1.
-  body: "La vente de billets en ligne arrive bientôt. En attendant, contactez la réception pour réserver vos entrées à la journée.",
+  intro:
+    "Choisissez votre jour de visite et le nombre de personnes : l’hôtel confirme selon la capacité du parc, et vous réglez à l’arrivée. Aucun paiement en ligne.",
   back: "Retour à l’accueil",
+  priceTitle: "Tarifs",
+  familyNote:
+    "Le tarif famille s’applique à 2 adultes + 2 enfants ; sinon, le prix est par personne.",
+  form: {
+    fields: {
+      fullName: { label: "Nom complet", placeholder: "Prénom et nom" },
+      email: { label: "E-mail", placeholder: "vous@exemple.com" },
+      phone: { label: "Téléphone", placeholder: "0555 00 00 00" },
+      visitDate: { label: "Date de visite" },
+      adults: { label: "Adultes (dès 12 ans)" },
+      children: { label: "Enfants (3 à 11 ans)" },
+      message: {
+        label: "Message",
+        optional: "(facultatif)",
+        placeholder: "Une question, un groupe, une demande particulière…",
+      },
+    },
+    estimate: "Total estimé",
+    estimateNote: "À confirmer par l’hôtel, payable à l’arrivée.",
+    submit: "Envoyer ma demande",
+    submitting: "Envoi en cours…",
+    fixErrors: "Corrigez les champs signalés ci-dessous, puis renvoyez votre demande.",
+    genericError:
+      "Votre demande n’a pas pu être envoyée. Vos informations sont conservées : réessayez dans un instant ou appelez la réception.",
+    rateLimited:
+      "Vous avez envoyé plusieurs demandes en peu de temps. Réessayez dans une heure ou appelez la réception.",
+    unavailable:
+      "Le service de demande est momentanément indisponible. Appelez la réception pour réserver vos billets.",
+    outOfSeason:
+      "Le parc est fermé à cette date. Choisissez un jour pendant la saison d’ouverture.",
+    season: (open: string, close: string) => `Le parc est ouvert du ${open} au ${close}.`,
+    success: {
+      title: "Demande envoyée",
+      body: "Merci ! L’hôtel revient vers vous pour confirmer votre visite. Aucun paiement n’est demandé avant votre arrivée.",
+      reference: "Référence",
+      newRequest: "Faire une autre demande",
+      labels: {
+        name: "Nom",
+        email: "E-mail",
+        phone: "Téléphone",
+        date: "Date de visite",
+        guests: "Visiteurs",
+        total: "Total estimé",
+      },
+    },
+  },
 } as const;

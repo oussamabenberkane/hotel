@@ -30,7 +30,7 @@ export function Services() {
                   ratio={ratios[service.shape]}
                   shape={service.shape}
                   tone={tones[index % tones.length]}
-                  sizes="(min-width: 768px) 30vw, 100vw"
+                  sizes="(min-width: 768px) 33vw, 100vw"
                   className="mx-auto max-w-sm md:max-w-none lg:max-h-[27svh]"
                 />
                 <h3 className="font-display text-accent-800 mt-5 text-2xl font-medium">
