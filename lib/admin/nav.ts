@@ -41,13 +41,13 @@ export const ADMIN_NAV: AdminNavGroup[] = [
         prefix: true,
         badge: "pendingDayPasses",
       },
-    ],
       {
         href: "/admin/billets/valider",
         label: "Valider un billet",
         icon: "ticket",
         permission: "daypasses.view",
       },
+    ],
   },
   {
     label: "Direction",
