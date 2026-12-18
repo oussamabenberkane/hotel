@@ -48,7 +48,7 @@ export function HowItWorks() {
           />
           <motion.span
             aria-hidden="true"
-            className="bg-coral-400 absolute top-7 bottom-7 left-7 w-px origin-top -translate-x-1/2"
+            className="bg-lime-400 absolute top-7 bottom-7 left-7 w-px origin-top -translate-x-1/2"
             style={{ scaleY: fill }}
           />
           {steps.map((step, i) => {
@@ -59,7 +59,7 @@ export function HowItWorks() {
                   aria-hidden="true"
                   className={`font-display relative z-10 grid size-14 shrink-0 place-items-center border text-2xl font-light transition-colors duration-500 ${
                     on
-                      ? "bg-coral-400 text-accent-900 border-coral-400"
+                      ? "bg-lime-400 text-accent-900 border-lime-400"
                       : "bg-accent-900 text-mist border-white/25"
                   }`}
                 >

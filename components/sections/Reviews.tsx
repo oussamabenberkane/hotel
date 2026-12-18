@@ -30,10 +30,10 @@ export function Reviews() {
             as="li"
             key={review.id}
             delay={index * 0.12}
-            className="border-coral-400/70 flex w-[82%] shrink-0 snap-center flex-col border-l-2 pl-6 sm:w-[60%] md:w-auto"
+            className="border-lime-400/70 flex w-[82%] shrink-0 snap-center flex-col border-l-2 pl-6 sm:w-[60%] md:w-auto"
           >
             <div
-              className="text-coral-400 flex gap-0.5"
+              className="text-lime-400 flex gap-0.5"
               role="img"
               aria-label={reviewsSection.ratingLabel(review.rating)}
             >
@@ -49,7 +49,7 @@ export function Reviews() {
               {review.origin ? `, ${review.origin}` : ""}, {monthLabel(review.date)}
             </p>
             {review.sample ? (
-              <p className="text-coral-300 border-coral-400/40 mt-3 w-fit border px-3 py-1 text-xs font-semibold">
+              <p className="text-lime-300 border-lime-400/40 mt-3 w-fit border px-3 py-1 text-xs font-semibold">
                 {reviewsSection.sampleFlag}
               </p>
             ) : null}

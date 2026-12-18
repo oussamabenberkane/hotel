@@ -22,11 +22,11 @@ export function FaqAccordion({ items }: { items: FaqItem[] }) {
                 aria-expanded={open}
                 aria-controls={panelId}
                 onClick={() => setOpenId(open ? null : item.id)}
-                className="text-foam hover:text-coral-300 flex w-full cursor-pointer items-center justify-between gap-4 py-5 text-left text-base font-semibold transition-colors duration-200 sm:text-lg"
+                className="text-foam hover:text-lime-300 flex w-full cursor-pointer items-center justify-between gap-4 py-5 text-left text-base font-semibold transition-colors duration-200 sm:text-lg"
               >
                 {item.question}
                 <ChevronDownIcon
-                  className={`text-coral-400 size-6 shrink-0 transition-transform duration-300 motion-reduce:transition-none ${
+                  className={`text-lime-400 size-6 shrink-0 transition-transform duration-300 motion-reduce:transition-none ${
                     open ? "rotate-180" : ""
                   }`}
                 />

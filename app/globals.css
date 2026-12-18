@@ -31,11 +31,11 @@
   --color-ink-muted: #46606e;
   --color-surface: #f4fbfb;
 
-  /* Night palette for the landing page. Coral pink is the single warm accent against the blues. */
+  /* Night palette for the landing page. Lime is the single accent against the blues. */
   --color-abyss-950: #04121f;
-  --color-coral-300: #ffa3b5;
-  --color-coral-400: #ff6b8a;
-  --color-coral-500: #f0476f;
+  --color-lime-300: #d8fa8a;
+  --color-lime-400: #b6f23c;
+  --color-lime-500: #8fd11a;
   --color-tide: #3db6bf;
   --color-foam: #eaf6f6;
   --color-mist: #a9c3cc;
@@ -190,11 +190,11 @@
   }
 
   .field-dark:hover {
-    border-color: var(--color-coral-400);
+    border-color: var(--color-lime-400);
   }
 
   .field-dark:focus-visible {
-    outline: 2px solid var(--color-coral-400);
+    outline: 2px solid var(--color-lime-400);
     outline-offset: 1px;
   }
 

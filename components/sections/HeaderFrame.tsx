@@ -23,7 +23,7 @@ export function HeaderFrame({ children }: { children: ReactNode }) {
       {children}
       <motion.div
         aria-hidden="true"
-        className="bg-coral-400 absolute inset-x-0 -bottom-px h-0.5 origin-left"
+        className="bg-lime-400 absolute inset-x-0 -bottom-px h-0.5 origin-left"
         style={{ scaleX: progress }}
       />
     </header>

@@ -77,7 +77,7 @@ export function ParkShowcase() {
               type="button"
               onClick={() => go(index - 1)}
               aria-label={parkShowcase.previous}
-              className="bg-abyss-950/55 hover:bg-coral-400 hover:text-accent-900 grid size-12 cursor-pointer place-items-center text-white backdrop-blur-md transition-colors duration-200 active:scale-95"
+              className="bg-abyss-950/55 hover:bg-lime-400 hover:text-accent-900 grid size-12 cursor-pointer place-items-center text-white backdrop-blur-md transition-colors duration-200 active:scale-95"
             >
               <ChevronLeftIcon className="size-6" />
             </button>
@@ -85,7 +85,7 @@ export function ParkShowcase() {
               type="button"
               onClick={() => go(index + 1)}
               aria-label={parkShowcase.next}
-              className="bg-abyss-950/55 hover:bg-coral-400 hover:text-accent-900 grid size-12 cursor-pointer place-items-center text-white backdrop-blur-md transition-colors duration-200 active:scale-95"
+              className="bg-abyss-950/55 hover:bg-lime-400 hover:text-accent-900 grid size-12 cursor-pointer place-items-center text-white backdrop-blur-md transition-colors duration-200 active:scale-95"
             >
               <ChevronRightIcon className="size-6" />
             </button>
@@ -105,7 +105,7 @@ export function ParkShowcase() {
           >
             <span className="absolute inset-x-0 top-1/2 block h-0.5 -translate-y-1/2 bg-white/20" />
             <motion.span
-              className="bg-coral-400 absolute inset-x-0 top-1/2 block h-0.5 origin-left -translate-y-1/2"
+              className="bg-lime-400 absolute inset-x-0 top-1/2 block h-0.5 origin-left -translate-y-1/2"
               initial={false}
               animate={{ scaleX: i === index ? 1 : 0 }}
               transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}

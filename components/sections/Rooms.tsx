@@ -54,7 +54,7 @@ export function Rooms({ rooms }: { rooms: Room[] }) {
                 </ul>
                 <p className="text-mist mt-auto border-t border-white/12 pt-5 text-sm">
                   {roomsSection.from}{" "}
-                  <span className="font-display text-coral-300 text-[1.75rem] font-light">
+                  <span className="font-display text-lime-300 text-[1.75rem] font-light">
                     {formatDA(room.fromPrice)}
                   </span>{" "}
                   {roomsSection.perNight}

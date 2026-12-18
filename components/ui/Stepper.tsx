@@ -45,7 +45,7 @@ export function Stepper({
       <div
         className={`flex min-h-12 items-center justify-between px-1.5 ${
           dark
-            ? `hover:border-coral-400 border bg-[rgb(4_18_31/0.55)] transition-colors duration-200 ${error ? "border-[#f0877a]" : "border-white/25"}`
+            ? `hover:border-lime-400 border bg-[rgb(4_18_31/0.55)] transition-colors duration-200 ${error ? "border-[#f0877a]" : "border-white/25"}`
             : `border-[1.5px] bg-white ${error ? "border-[#b42318]" : "border-sand-300"}`
         }`}
       >
@@ -54,7 +54,7 @@ export function Stepper({
           onClick={() => onChange(clamp(value - 1))}
           disabled={value <= min}
           aria-label={`Retirer un ${noun}`}
-          className={`grid size-11 cursor-pointer place-items-center transition-colors duration-200 active:scale-90 disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent ${dark ? "text-coral-300 hover:bg-white/10" : "text-primary-700 hover:bg-primary-100"}`}
+          className={`grid size-11 cursor-pointer place-items-center transition-colors duration-200 active:scale-90 disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent ${dark ? "text-lime-300 hover:bg-white/10" : "text-primary-700 hover:bg-primary-100"}`}
         >
           <MinusIcon className="size-5" />
         </button>
@@ -79,7 +79,7 @@ export function Stepper({
           onClick={() => onChange(clamp(value + 1))}
           disabled={value >= max}
           aria-label={`Ajouter un ${noun}`}
-          className={`grid size-11 cursor-pointer place-items-center transition-colors duration-200 active:scale-90 disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent ${dark ? "text-coral-300 hover:bg-white/10" : "text-primary-700 hover:bg-primary-100"}`}
+          className={`grid size-11 cursor-pointer place-items-center transition-colors duration-200 active:scale-90 disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent ${dark ? "text-lime-300 hover:bg-white/10" : "text-primary-700 hover:bg-primary-100"}`}
         >
           <PlusIcon className="size-5" />
         </button>

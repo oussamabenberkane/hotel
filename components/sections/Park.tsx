@@ -92,7 +92,7 @@ export function Park({ prices }: { prices: DayPassPrices }) {
                       <span className="block font-semibold">{pass.label}</span>
                       <span className="text-mist text-sm">{pass.detail}</span>
                     </span>
-                    <span className="font-display text-coral-300 text-[1.75rem] font-light">
+                    <span className="font-display text-lime-300 text-[1.75rem] font-light">
                       {formatDA(prices[pass.id])}
                     </span>
                   </li>

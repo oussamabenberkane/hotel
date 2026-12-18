@@ -66,7 +66,7 @@ export function MobileMenu({ nav }: { nav: NavItem[] }) {
                   <a
                     href={`/${item.href}`}
                     onClick={() => setOpen(false)}
-                    className="font-display hover:text-coral-300 block py-4 text-3xl font-light transition-colors duration-200"
+                    className="font-display hover:text-lime-300 block py-4 text-3xl font-light transition-colors duration-200"
                   >
                     {item.label}
                   </a>

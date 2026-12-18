@@ -43,7 +43,7 @@ export function NavLinks({ items }: { items: NavItem[] }) {
             <a
               href={`/${item.href}`}
               aria-current={isActive ? "location" : undefined}
-              className={`after:bg-coral-400 relative py-2 text-[0.9375rem] font-medium transition-colors duration-300 after:absolute after:inset-x-0 after:-bottom-0.5 after:h-px after:origin-left after:transition-transform after:duration-500 after:ease-[cubic-bezier(0.22,1,0.36,1)] hover:text-white hover:after:scale-x-100 motion-reduce:after:transition-none ${
+              className={`after:bg-lime-400 relative py-2 text-[0.9375rem] font-medium transition-colors duration-300 after:absolute after:inset-x-0 after:-bottom-0.5 after:h-px after:origin-left after:transition-transform after:duration-500 after:ease-[cubic-bezier(0.22,1,0.36,1)] hover:text-white hover:after:scale-x-100 motion-reduce:after:transition-none ${
                 isActive ? "text-white after:scale-x-100" : "text-mist after:scale-x-0"
               }`}
             >
