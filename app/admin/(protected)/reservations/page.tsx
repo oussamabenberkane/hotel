@@ -241,6 +241,14 @@ export default async function ReservationsPage({
                         {r.reference}
                       </Link>
                       <span className="text-ink-muted block text-xs">{sourceLabel[r.source]}</span>
+                      {r.unreadNotes > 0 ? (
+                        <Link
+                          href={`/admin/reservations/${r.id}`}
+                          className="mt-1 inline-block rounded-full bg-[#fff1c2] px-2 py-0.5 text-xs font-bold text-[#6b4a00]"
+                        >
+                          {r.unreadNotes === 1 ? "1 message" : `${r.unreadNotes} messages`}
+                        </Link>
+                      ) : null}
                     </td>
                     <td>
                       <span className="text-accent-800 block font-semibold">{r.fullName}</span>

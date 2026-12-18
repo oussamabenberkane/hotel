@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ctas, footer, legal, site } from "@/content/site";
+import { ctas, footer, HOTEL_HOME, legal, site } from "@/content/site";
 import { getNav } from "@/lib/nav";
 import { Container } from "@/components/ui/Container";
 import { Logo } from "@/components/ui/Logo";
@@ -26,7 +26,7 @@ export function SiteFooter() {
               {nav.map((item) => (
                 <li key={item.href}>
                   <a
-                    href={`/${item.href}`}
+                    href={`${HOTEL_HOME}${item.href}`}
                     className="transition-colors duration-200 hover:text-white hover:underline hover:underline-offset-4"
                   >
                     {item.label}
@@ -45,6 +45,14 @@ export function SiteFooter() {
                   className="transition-colors duration-200 hover:text-white hover:underline hover:underline-offset-4"
                 >
                   {ctas.primary}
+                </Link>
+              </li>
+              <li>
+                <Link
+                  href="/sejour"
+                  className="transition-colors duration-200 hover:text-white hover:underline hover:underline-offset-4"
+                >
+                  Mon séjour
                 </Link>
               </li>
               <li>

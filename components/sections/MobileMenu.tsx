@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { ctas, type NavItem } from "@/content/site";
+import { ctas, HOTEL_HOME, type NavItem } from "@/content/site";
 import { Button } from "@/components/ui/Button";
 import { CloseIcon, MenuIcon } from "@/components/ui/icons";
 
@@ -64,9 +64,9 @@ export function MobileMenu({ nav }: { nav: NavItem[] }) {
                   style={{ "--i": index } as CSSProperties}
                 >
                   <a
-                    href={`/${item.href}`}
+                    href={`${HOTEL_HOME}${item.href}`}
                     onClick={() => setOpen(false)}
-                    className="font-display hover:text-lime-300 block py-4 text-3xl font-light transition-colors duration-200"
+                    className="font-display block py-4 text-3xl font-light transition-colors duration-200 hover:text-lime-300"
                   >
                     {item.label}
                   </a>
@@ -90,6 +90,13 @@ export function MobileMenu({ nav }: { nav: NavItem[] }) {
               className="cursor-pointer border border-white/35 px-4 py-4 text-center font-semibold transition-all duration-200 hover:border-white hover:bg-white/10 active:scale-[0.98]"
             >
               {ctas.secondary}
+            </a>
+            <a
+              href="/sejour"
+              onClick={() => setOpen(false)}
+              className="cursor-pointer px-4 py-3 text-center font-semibold text-lime-300 underline-offset-4 hover:underline"
+            >
+              Mon séjour
             </a>
           </div>
         </div>

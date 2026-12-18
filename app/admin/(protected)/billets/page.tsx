@@ -61,6 +61,11 @@ export default async function DayPassesPage({
       <PageHeader
         title="Billets journée"
         description="Demandes d’accès au parc. Une confirmation compte dans la capacité du jour."
+        actions={
+          <Link href="/admin/billets/valider" className="a-btn a-btn-primary">
+            Valider un billet
+          </Link>
+        }
       />
 
       <Panel title="Capacité des 7 prochains jours" className="mb-5">

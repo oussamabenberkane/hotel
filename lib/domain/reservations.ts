@@ -14,9 +14,11 @@ import {
 } from "@/lib/db/schema";
 import { safeNotify, type NotifyEvent } from "@/lib/notify";
 import type { BookingData } from "@/lib/validation/booking";
-import type { Actor } from "./actor";
+import { isGuestActor, staffId, type Actor, type AnyActor } from "./actor";
 import { normalizeGuestEmail } from "./email";
 import { DomainError, pgErrorCode } from "./errors";
+import { canGuestCancelReservation } from "./guest-rules";
+import { newAccess } from "./guest-token";
 import { loadAvailability } from "./inventory-availability";
 import { quoteStay } from "./pricing";
 import { nextReference } from "./references";
@@ -119,6 +121,7 @@ export async function createReservation(
         roomsCount: input.roomsCount ?? 1,
         message: input.message ?? null,
         ipHash: input.ipHash ?? null,
+        ...newAccess("reservation", input.checkOut),
       })
       .returning();
     if (!row) throw new Error("Insert returned no row");
@@ -179,7 +182,7 @@ const NOTIFY_ON: Partial<Record<ReservationStatus, NotifyEvent["type"]>> = {
 export async function transitionReservation(
   id: string,
   to: ReservationStatus,
-  actor: Actor,
+  actor: AnyActor,
   note?: string | null,
   options: TransitionOptions = {},
 ): Promise<Reservation> {
@@ -189,10 +192,23 @@ export async function transitionReservation(
       const current = await lockReservation(tx, id);
       assertReservationTransition(current.status, to);
 
+      // A guest (access link) may only cancel their own reservation, and only while the rules allow.
+      if (isGuestActor(actor)) {
+        if (actor.subjectId !== current.id || to !== "cancelled") {
+          throw new DomainError("INVALID_TRANSITION", "Action non autorisée.");
+        }
+        if (!canGuestCancelReservation(current, todayInAlgiers(options.now))) {
+          throw new DomainError(
+            "INVALID_TRANSITION",
+            "Cette réservation ne peut plus être annulée en ligne. Appelez l’hôtel.",
+          );
+        }
+      }
+
       const patch: Partial<typeof reservations.$inferInsert> = {
         status: to,
         updatedAt: new Date(),
-        handledBy: actor.id,
+        ...(isGuestActor(actor) ? {} : { handledBy: actor.id }),
       };
 
       if (to === "confirmed") {
@@ -240,7 +256,7 @@ export async function transitionReservation(
             current,
             toAssign,
             availability.freeRooms.map((r) => r.id),
-            actor.id,
+            staffId(actor),
           );
         }
       }
@@ -300,16 +316,16 @@ export async function transitionReservation(
 
       await logEvent(tx, {
         reservationId: current.id,
-        actorUserId: actor.id,
+        actorUserId: staffId(actor),
         type: "status_changed",
         fromStatus: current.status,
         toStatus: to,
-        note: note ?? null,
+        note: isGuestActor(actor) ? "Annulée par le client (lien d’accès)" : (note ?? null),
       });
       if (earlyNote) {
         await logEvent(tx, {
           reservationId: current.id,
-          actorUserId: actor.id,
+          actorUserId: staffId(actor),
           type: "early_check_out",
           note: earlyNote,
         });
@@ -320,7 +336,11 @@ export async function transitionReservation(
 
   const eventType = NOTIFY_ON[to];
   if (eventType) {
-    await safeNotify({ type: eventType, reservation: updated } as NotifyEvent);
+    await safeNotify({
+      type: eventType,
+      reservation: updated,
+      ...(isGuestActor(actor) ? { byGuest: true } : {}),
+    } as NotifyEvent);
   }
   return updated;
 }
@@ -334,7 +354,7 @@ async function holdRooms(
   reservation: Reservation,
   roomIds: string[],
   freeRoomIds: string[],
-  actorId: string,
+  actorId: string | null,
 ): Promise<void> {
   const unique = [...new Set(roomIds)];
   const already = await activeRoomIds(tx, reservation.id);
@@ -775,6 +795,7 @@ export async function createReservationByStaff(
             roomsCount,
             message: input.message ?? null,
             handledBy: actor.id,
+            ...newAccess("reservation", input.checkOut),
           })
           .returning();
         if (!row) throw new Error("Insert returned no row");
@@ -819,6 +840,7 @@ export async function createReservationByStaff(
             quoteStay(type.basePriceDzd, nightsBetween(input.checkIn, input.checkOut), roomsCount),
           message: input.message ?? null,
           handledBy: actor.id,
+          ...newAccess("reservation", input.checkOut),
         })
         .returning();
       if (!row) throw new Error("Insert returned no row");

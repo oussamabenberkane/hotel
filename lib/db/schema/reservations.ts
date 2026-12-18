@@ -67,6 +67,13 @@ export const reservations = pgTable(
     handledBy: text("handled_by").references(() => user.id, { onDelete: "set null" }),
     // Salted SHA-256 of the requester IP, used only for rate limiting (never the raw IP).
     ipHash: text("ip_hash"),
+    // Guest access link (see lib/domain/guest-access.ts). The token itself is never stored:
+    // only its SHA-256 (for lookup) and the random nonce it is derived from with a server secret.
+    accessNonce: text("access_nonce"),
+    accessTokenHash: text("access_token_hash").unique(),
+    accessExpiresAt: timestamp("access_expires_at", { withTimezone: true }),
+    /** Staff have read the guest notes up to this moment (null: never). */
+    guestNotesSeenAt: timestamp("guest_notes_seen_at", { withTimezone: true }),
   },
   (table) => [
     index("reservations_ip_hash_created_at_idx").on(table.ipHash, table.createdAt),

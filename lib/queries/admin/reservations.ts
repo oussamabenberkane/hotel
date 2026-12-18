@@ -50,6 +50,8 @@ export type ReservationListRow = {
   roomNumbers: string;
   quotedTotalDzd: number | null;
   createdAt: Date;
+  /** Guest messages written after staff last opened the reservation. */
+  unreadNotes: number;
 };
 
 /** Escapes % and _ so user input is matched literally by ILIKE. */
@@ -125,6 +127,10 @@ export async function listReservations(
           where rr.reservation_id = ${reservations.id} and rr.active), '')`,
         quotedTotalDzd: reservations.quotedTotalDzd,
         createdAt: reservations.createdAt,
+        unreadNotes: sql<number>`(
+          select count(*)::int from reservation_events e
+          where e.reservation_id = ${reservations.id} and e.type = 'guest_note'
+            and e.created_at > coalesce(${reservations.guestNotesSeenAt}, '-infinity'::timestamptz))`,
       })
       .from(reservations)
       .leftJoin(roomTypes, eq(roomTypes.id, reservations.roomTypeId))
@@ -174,6 +180,8 @@ export type ReservationDetail = {
   /** Earlier holds of this reservation (after a room move). */
   pastRooms: DetailRoom[];
   events: DetailEvent[];
+  /** Messages the guest wrote from their link, newest first; `unread` = written after staff last looked. */
+  guestNotes: { id: string; note: string; createdAt: Date; unread: boolean }[];
   /** Status changes the state machine allows from the current status. */
   allowedTransitions: readonly ReservationStatus[];
   /** Active room types, to choose or change the type. */
@@ -313,6 +321,14 @@ export async function getReservationDetail(id: string): Promise<ReservationDetai
     rooms: mapped.filter((r) => r.active),
     pastRooms: mapped.filter((r) => !r.active),
     events,
+    guestNotes: events
+      .filter((e) => e.type === "guest_note" && e.note)
+      .map((e) => ({
+        id: e.id,
+        note: e.note as string,
+        createdAt: e.createdAt,
+        unread: !reservation.guestNotesSeenAt || e.createdAt > reservation.guestNotesSeenAt,
+      })),
     allowedTransitions: RESERVATION_TRANSITIONS[reservation.status],
     roomTypes: types,
     availability,

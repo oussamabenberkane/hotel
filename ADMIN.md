@@ -15,6 +15,7 @@ role cannot do.
 | `/admin/reservations/[id]`     | owner, receptionist | Detail, history, confirm / decline / cancel / check in / check out / no-show, rooms    |
 | `/admin/chambres`              | owner, receptionist | Room board by floor; change room status                                                |
 | `/admin/billets`               | owner, receptionist | Day passes: capacity per day, confirm / decline / cancel / mark used                   |
+| `/admin/billets/valider`       | owner, receptionist | Validate a ticket at the park entrance: type the reference or scan the QR code         |
 | `/admin/compte`                | owner, receptionist | Change your own password                                                               |
 | `/admin/parametres`            | owner               | Park capacity, season, hours, check-in/out times, day-pass and room prices, audit log  |
 | `/admin/types-de-chambre`      | owner               | Edit room types, add / deactivate rooms                                                |
@@ -69,3 +70,19 @@ landing, in the FAQ and in the structured data come from the same settings; only
 - E2E on a local database: `npm run build`, then
   `BETTER_AUTH_URL=http://localhost:3100 E2E_OWNER_EMAIL=... E2E_OWNER_PASSWORD=... npx playwright test tests/e2e/admin-ui.spec.ts`.
   Never point these at the production database.
+
+## Guest app: what staff see and do (see GUEST.md)
+
+- **Valider un billet** (`/admin/billets/valider`, also a button on Billets journée): type the reference (`AQP-2026-0001`)
+  or scan the guest's QR code (camera scan works where the browser offers `BarcodeDetector`, e.g. Chrome on Android;
+  manual entry always works). The screen shows name, party, date and status; **Marquer comme utilisé** goes through the
+  normal day-pass transition (only a confirmed ticket can be used; a ticket for another day needs an explicit
+  "malgré la date"). Already used, pending, declined or cancelled tickets are refused with the reason.
+- **Messages du client**: a guest can write to the hotel from their link. The message appears in the reservation detail
+  ("Messages du client", also in the history) and the hotel gets an e-mail. In the inbox, a reservation with messages
+  written since you last opened it shows a yellow **« 1 message »** tag; opening the reservation marks them as read.
+- **Lien client** (reservation detail): copy the guest's link, or send it by **WhatsApp** / **SMS** with a ready message.
+  This is how a guest created by phone or at the desk (no e-mail) gets their link. **Nouveau lien** cancels the old link
+  (use it if a link was shared by mistake). Rows created before guest links existed get theirs with **Créer le lien**.
+- A guest can cancel their own pending / future-confirmed reservation or tickets; it shows in the history as
+  « Annulée par le client » and the hotel is e-mailed.

@@ -25,3 +25,14 @@ export type Permission = keyof typeof PERMISSIONS;
 export function can(role: UserRole, permission: Permission): boolean {
   return (PERMISSIONS[permission] as readonly UserRole[]).includes(role);
 }
+
+/**
+ * What a guest holding an access link may do. Deliberately tiny, and always limited to the one
+ * reservation / day pass the link opens (enforced in the domain layer, not here).
+ */
+export const GUEST_ACTIONS = ["reservation.cancel", "reservation.note", "day_pass.cancel"] as const;
+export type GuestAction = (typeof GUEST_ACTIONS)[number];
+
+export function guestCan(action: string): action is GuestAction {
+  return (GUEST_ACTIONS as readonly string[]).includes(action);
+}

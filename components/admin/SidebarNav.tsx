@@ -37,6 +37,8 @@ function isCurrent(item: AdminNavItem, pathname: string): boolean {
   if (item.href === "/admin/reservations" && pathname.startsWith("/admin/reservations/nouvelle")) {
     return false;
   }
+  // Likewise "/admin/billets" and "/admin/billets/valider".
+  if (item.href === "/admin/billets" && pathname.startsWith("/admin/billets/valider")) return false;
   return pathname.startsWith(`${item.href}/`);
 }
 

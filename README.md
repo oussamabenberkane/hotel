@@ -32,7 +32,7 @@ La page s’affiche sans base de données ; seul l’envoi du formulaire de rés
 
 ```
 app/(site)/     accueil, /billets (demande de billets), /mentions-legales, /confidentialite
-app/(guest)/    réservé à l’app client (vide)
+app/(guest)/    app client : /sejour (recherche), /sejour/[token], /billet/[token] (voir GUEST.md)
 app/admin/      réservé à l’admin (vide)
 components/ui/        briques (Button, ImageSlot, Logo, Stepper…)
 components/sections/  sections de la page

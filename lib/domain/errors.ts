@@ -7,7 +7,8 @@ export type DomainErrorCode =
   | "ROOM_CONFLICT"
   | "ROOMS_NOT_ASSIGNED"
   | "CAPACITY_EXCEEDED"
-  | "OUT_OF_SEASON";
+  | "OUT_OF_SEASON"
+  | "RATE_LIMITED";
 
 /** A business-rule failure. Safe to show its message to staff (French, no internals). */
 export class DomainError extends Error {

@@ -31,6 +31,13 @@ export const bookingSection = {
     title: "Demande envoyée",
     body: "Merci ! L’hôtel revient vers vous pour confirmer. Aucun paiement n’est demandé avant votre arrivée.",
     recap: "Récapitulatif",
+    link: {
+      title: "Votre lien personnel",
+      body: "Il vous permet de suivre votre demande, d’écrire à l’hôtel ou d’annuler. Gardez-le : il vous est aussi envoyé par e-mail.",
+      open: "Suivre ma demande",
+      copy: "Copier le lien",
+      copied: "Lien copié",
+    },
     reference: "Référence",
     newRequest: "Faire une autre demande",
     home: "Retour à l’accueil",
@@ -129,5 +136,5 @@ export const reservationPage = {
     blocked:
       "L’hôtel n’est plus disponible sur une partie de ces dates. Choisissez d’autres dates dans le calendrier.",
   },
-  mobileBar: { empty: "Choisissez vos dates" },
+  mobileBar: { empty: "Choisissez vos dates", next: "Continuer" },
 } as const;

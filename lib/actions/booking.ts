@@ -5,6 +5,7 @@ import { bookingSection, reservationPage } from "@/content/booking";
 import { hashedClientIp, RATE_LIMIT_MAX, RATE_LIMIT_WINDOW_MS } from "@/lib/client-ip";
 import { getDb } from "@/lib/db";
 import { reservations, roomTypes } from "@/lib/db/schema";
+import { accessPath, deriveToken } from "@/lib/domain/guest-token";
 import { createReservation } from "@/lib/domain/reservations";
 import { firstBlockedNight } from "@/lib/availability";
 import { queryBlockedRanges } from "@/lib/data/blocked-dates";
@@ -25,6 +26,8 @@ export type BookingRecap = {
   adults: number;
   children: number;
   roomName: string | null;
+  /** Relative link to "Mon séjour" (the guest's access link), absent for the bot trap. */
+  stayPath?: string;
 };
 
 export type BookingResult =
@@ -122,6 +125,9 @@ export async function submitBookingRequest(
         adults: created.adults,
         children: created.children,
         roomName,
+        stayPath: created.accessNonce
+          ? accessPath("reservation", deriveToken("reservation", created.accessNonce))
+          : undefined,
       },
     };
   } catch (error) {

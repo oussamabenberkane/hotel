@@ -2,7 +2,9 @@
 
 import { useEffect, useRef, type CSSProperties } from "react";
 import { bookingSection, reservationPage } from "@/content/booking";
+import { HOTEL_HOME } from "@/content/site";
 import { Button } from "@/components/ui/Button";
+import { CopyButton } from "@/components/ui/CopyButton";
 import type { BookingRecap } from "@/lib/actions/booking";
 import { formatMonth, formatWeekday, parseISO } from "@/lib/dates";
 import { nightsBetween } from "@/lib/validation/booking";
@@ -90,6 +92,27 @@ export function ReservationRecap({ recap, onReset }: { recap: BookingRecap; onRe
             </span>
           </p>
 
+          {recap.stayPath ? (
+            <div
+              style={step(5)}
+              className="recap-rise mt-8 border border-white/20 bg-white/[0.06] p-4"
+            >
+              <p className="font-semibold">{copy.link.title}</p>
+              <p className="text-foam/85 mt-1 text-[0.9375rem]">{copy.link.body}</p>
+              <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
+                <Button href={recap.stayPath} variant="sun" className="w-full">
+                  {copy.link.open}
+                </Button>
+                <CopyButton
+                  text={recap.stayPath}
+                  label={copy.link.copy}
+                  copiedLabel={copy.link.copied}
+                  className="min-h-11 cursor-pointer border border-white/35 px-5 py-3 text-[0.9375rem] font-semibold text-white hover:border-white hover:bg-white/10"
+                />
+              </div>
+            </div>
+          ) : null}
+
           <h2 style={step(5)} className="recap-rise font-display mt-8 text-xl font-medium">
             {copy.next.title}
           </h2>
@@ -156,7 +179,7 @@ export function ReservationRecap({ recap, onReset }: { recap: BookingRecap; onRe
 
         <div style={step(8)} className="recap-rise flex flex-wrap items-center gap-3">
           <Button onClick={onReset}>{copy.newRequest}</Button>
-          <Button href="/" variant="ghost">
+          <Button href={HOTEL_HOME} variant="ghost">
             {copy.home}
           </Button>
         </div>
