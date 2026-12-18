@@ -2,7 +2,7 @@ import { site } from "@/content/site";
 import { Button } from "@/components/ui/Button";
 import { Container } from "@/components/ui/Container";
 import { ClockIcon, MailIcon, PhoneIcon, PinIcon } from "@/components/ui/icons";
-import { Reveal } from "@/components/ui/Reveal";
+import { Fade } from "@/components/motion/Fade";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 
 const { contact } = site;
@@ -24,21 +24,19 @@ const osmEmbedUrl = `https://www.openstreetmap.org/export/embed.html?${new URLSe
 
 export function Contact() {
   return (
-    <section id="contact" aria-labelledby="contact-title" className="section-y bg-white">
+    <section id="contact" aria-labelledby="contact-title" className="section-y">
       <Container>
-        <Reveal>
-          <SectionHeading
-            id="contact-title"
-            title="Nous trouver, nous joindre"
-            intro="La réception répond à toute heure."
-          />
-        </Reveal>
+        <SectionHeading
+          id="contact-title"
+          title="Nous trouver, nous joindre"
+          intro="La réception répond à toute heure."
+        />
 
-        <Reveal className="mt-8 grid gap-10 lg:mt-[clamp(1.25rem,4svh,2.25rem)] lg:grid-cols-2 lg:gap-14">
+        <Fade className="mt-12 grid gap-10 lg:mt-16 lg:grid-cols-2 lg:gap-16">
           <div className="grid content-start gap-6 sm:grid-cols-2">
             <address className="space-y-4 not-italic sm:col-span-2">
               <p className="flex gap-3">
-                <PinIcon className="text-primary-600 mt-1 size-6 shrink-0" />
+                <PinIcon className="text-tide mt-1 size-6 shrink-0" />
                 <span>
                   {contact.streetAddress}
                   <br />
@@ -48,31 +46,28 @@ export function Contact() {
                 </span>
               </p>
               <p className="flex gap-3">
-                <PhoneIcon className="text-primary-600 mt-1 size-6 shrink-0" />
-                <a href={contact.phoneHref} className="font-medium underline underline-offset-4">
+                <PhoneIcon className="text-tide mt-1 size-6 shrink-0" />
+                <a href={contact.phoneHref} className="link-slide font-medium">
                   {contact.phone}
                 </a>
               </p>
               <p className="flex gap-3">
-                <MailIcon className="text-primary-600 mt-1 size-6 shrink-0" />
-                <a
-                  href={`mailto:${contact.email}`}
-                  className="font-medium break-all underline underline-offset-4"
-                >
+                <MailIcon className="text-tide mt-1 size-6 shrink-0" />
+                <a href={`mailto:${contact.email}`} className="link-slide font-medium break-all">
                   {contact.email}
                 </a>
               </p>
             </address>
 
             <div className="sm:col-span-2">
-              <h3 className="text-accent-800 flex items-center gap-3 font-semibold">
-                <ClockIcon className="text-primary-600 size-6" />
+              <h3 className="text-foam flex items-center gap-3 font-semibold">
+                <ClockIcon className="text-tide size-6" />
                 Horaires
               </h3>
-              <dl className="divide-sand-200 border-sand-200 mt-3 divide-y border-y">
+              <dl className="mt-3 divide-y divide-white/15 border-y border-white/15">
                 {site.hours.map((row) => (
                   <div key={row.label} className="flex justify-between gap-4 py-2.5">
-                    <dt className="text-ink-muted">{row.label}</dt>
+                    <dt className="text-mist">{row.label}</dt>
                     <dd className="text-right font-medium">{row.value}</dd>
                   </div>
                 ))}
@@ -81,19 +76,19 @@ export function Contact() {
           </div>
 
           <div>
-            <div className="bg-sand-100 aspect-[4/3] w-full overflow-hidden lg:max-h-[38svh]">
+            <div className="bg-accent-800 aspect-[4/3] w-full overflow-hidden border border-white/15">
               <iframe
                 src={osmEmbedUrl}
                 title={`Carte : ${site.name}, ${contact.locality}`}
                 loading="lazy"
                 referrerPolicy="no-referrer"
-                className="size-full border-0"
+                className="size-full border-0 [filter:invert(0.92)_hue-rotate(180deg)_saturate(0.55)_brightness(0.9)_contrast(0.95)]"
               />
             </div>
             <div className="mt-4">
               <Button
                 href={contact.mapsUrl}
-                variant="secondary"
+                variant="glass"
                 target="_blank"
                 rel="noopener noreferrer"
               >
@@ -102,7 +97,7 @@ export function Contact() {
               </Button>
             </div>
           </div>
-        </Reveal>
+        </Fade>
       </Container>
     </section>
   );

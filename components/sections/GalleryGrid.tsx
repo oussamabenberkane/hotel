@@ -3,9 +3,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { gallerySection, type GalleryItem } from "@/content/gallery";
 import { ChevronLeftIcon, ChevronRightIcon, CloseIcon } from "@/components/ui/icons";
+import { Unveil } from "@/components/motion/Unveil";
 import { ImageSlot, type ImageTone } from "@/components/ui/ImageSlot";
 
-const tones: ImageTone[] = ["lagon", "sand", "deep", "lagon", "sand"];
+const tones: ImageTone[] = ["deep", "lagon", "deep", "sand", "lagon"];
 
 function ratioValue(ratio: GalleryItem["ratio"]): number {
   const [w, h] = ratio.split("/").map(Number);
@@ -37,7 +38,7 @@ export function GalleryGrid({ items }: { items: GalleryItem[] }) {
 
   return (
     <>
-      <ul className="columns-2 gap-3 sm:columns-3 sm:gap-4 lg:grid lg:h-[clamp(300px,56svh,520px)] lg:grid-cols-6 lg:grid-rows-2 lg:gap-3">
+      <ul className="columns-2 gap-3 sm:columns-3 sm:gap-4 lg:grid lg:h-[clamp(360px,68svh,640px)] lg:grid-cols-6 lg:grid-rows-2 lg:gap-3">
         {items.map((item, i) => (
           <li
             key={item.id}
@@ -50,18 +51,27 @@ export function GalleryGrid({ items }: { items: GalleryItem[] }) {
                 lastTrigger.current = event.currentTarget;
                 setIndex(i);
               }}
-              className="group block w-full cursor-zoom-in overflow-hidden transition-transform duration-300 hover:scale-[1.015] lg:h-full"
+              className="group relative block w-full cursor-zoom-in overflow-hidden lg:h-full [&_img]:transition-transform [&_img]:duration-[1400ms] [&_img]:ease-[cubic-bezier(0.22,1,0.36,1)] hover:[&_img]:scale-[1.07] motion-reduce:[&_img]:transition-none"
             >
-              <ImageSlot
-                src={item.src}
-                alt={item.alt}
-                label={item.label}
+              <Unveil
                 ratio={item.ratio}
-                tone={tones[i % tones.length]}
-                shape="rounded"
-                className="lg:aspect-auto! lg:h-full"
-                sizes="(min-width: 1024px) 24vw, 48vw"
-              />
+                className="relative lg:aspect-auto! lg:h-full"
+                delay={(i % 4) * 0.08}
+              >
+                <ImageSlot
+                  src={item.src}
+                  alt={item.alt}
+                  label={item.label}
+                  ratio={item.ratio}
+                  tone={tones[i % tones.length]}
+                  shape="rounded"
+                  className="h-full"
+                  sizes="(min-width: 1024px) 24vw, 48vw"
+                />
+              </Unveil>
+              <span className="from-abyss-950/85 pointer-events-none absolute inset-x-0 bottom-0 translate-y-full bg-gradient-to-t to-transparent px-4 pt-10 pb-3 text-left text-sm font-medium text-white transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-y-0 group-focus-visible:translate-y-0 motion-reduce:transition-none">
+                {item.label}
+              </span>
             </button>
           </li>
         ))}
@@ -81,7 +91,7 @@ export function GalleryGrid({ items }: { items: GalleryItem[] }) {
           if (event.key === "ArrowRight") step(1);
           if (event.key === "ArrowLeft") step(-1);
         }}
-        className="on-dark backdrop:bg-accent-900/90 m-auto max-h-none max-w-none overflow-visible bg-transparent p-0 text-white backdrop:backdrop-blur-sm"
+        className="lightbox on-dark backdrop:bg-abyss-950/92 m-auto max-h-none max-w-none overflow-visible bg-transparent p-0 text-white backdrop:backdrop-blur-sm"
       >
         {current ? (
           <div className="relative flex flex-col items-center gap-4 p-4 sm:p-8">
@@ -111,7 +121,7 @@ export function GalleryGrid({ items }: { items: GalleryItem[] }) {
                 type="button"
                 onClick={() => setIndex(null)}
                 aria-label={gallerySection.close}
-                className="text-accent-800 hover:bg-primary-100 grid size-12 cursor-pointer place-items-center bg-white transition-all duration-200 hover:scale-105 active:scale-95"
+                className="bg-sun-400 text-accent-900 hover:bg-sun-300 grid size-12 cursor-pointer place-items-center transition-all duration-200 hover:scale-105 active:scale-95"
               >
                 <CloseIcon className="size-6" />
               </button>

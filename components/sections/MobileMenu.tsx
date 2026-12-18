@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { ctas, type NavItem } from "@/content/site";
 import { Button } from "@/components/ui/Button";
 import { CloseIcon, MenuIcon } from "@/components/ui/icons";
@@ -29,7 +29,7 @@ export function MobileMenu({ nav }: { nav: NavItem[] }) {
         aria-label="Ouvrir le menu"
         aria-expanded={open}
         aria-controls="mobile-menu"
-        className="text-accent-800 hover:bg-primary-100 grid size-11 cursor-pointer place-items-center transition-colors duration-200 active:scale-95 xl:hidden"
+        className="text-foam grid size-11 cursor-pointer place-items-center transition-colors duration-200 hover:bg-white/10 active:scale-95 xl:hidden"
       >
         <MenuIcon className="size-6" />
       </button>
@@ -42,7 +42,7 @@ export function MobileMenu({ nav }: { nav: NavItem[] }) {
         onClick={(event) => {
           if (event.target === dialogRef.current) setOpen(false);
         }}
-        className="drawer on-dark bg-accent-800 backdrop:bg-accent-900/60 m-0 mr-0 ml-auto h-dvh max-h-none w-[min(22rem,88vw)] max-w-none p-0 text-white backdrop:backdrop-blur-sm"
+        className="drawer on-dark bg-accent-900 backdrop:bg-abyss-950/70 m-0 mr-0 ml-auto h-dvh max-h-none w-[min(22rem,88vw)] max-w-none border-l border-white/10 p-0 text-white backdrop:backdrop-blur-sm"
       >
         <div className="flex h-full flex-col px-6 pt-4 pb-8">
           <div className="flex justify-end">
@@ -57,12 +57,16 @@ export function MobileMenu({ nav }: { nav: NavItem[] }) {
           </div>
           <nav aria-label="Navigation mobile" className="mt-4">
             <ul className="divide-y divide-white/10">
-              {nav.map((item) => (
-                <li key={item.href}>
+              {nav.map((item, index) => (
+                <li
+                  key={item.href}
+                  className="drawer-item"
+                  style={{ "--i": index } as CSSProperties}
+                >
                   <a
                     href={`/${item.href}`}
                     onClick={() => setOpen(false)}
-                    className="font-display block py-4 text-2xl"
+                    className="font-display hover:text-sun-300 block py-4 text-3xl font-light transition-colors duration-200"
                   >
                     {item.label}
                   </a>
@@ -73,7 +77,7 @@ export function MobileMenu({ nav }: { nav: NavItem[] }) {
           <div className="mt-auto grid gap-3">
             <Button
               href="/reservation"
-              variant="light"
+              variant="sun"
               size="lg"
               className="w-full !px-4"
               onClick={() => setOpen(false)}
@@ -83,7 +87,7 @@ export function MobileMenu({ nav }: { nav: NavItem[] }) {
             <a
               href="/billets"
               onClick={() => setOpen(false)}
-              className="cursor-pointer border-[1.5px] border-white/40 px-4 py-4 text-center font-semibold transition-all duration-200 hover:border-white hover:bg-white/15 active:scale-[0.98]"
+              className="cursor-pointer border border-white/35 px-4 py-4 text-center font-semibold transition-all duration-200 hover:border-white hover:bg-white/10 active:scale-[0.98]"
             >
               {ctas.secondary}
             </a>

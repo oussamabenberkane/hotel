@@ -1,11 +1,15 @@
+import { Closing } from "@/components/sections/Closing";
 import { Contact } from "@/components/sections/Contact";
 import { Faq } from "@/components/sections/Faq";
 import { Gallery } from "@/components/sections/Gallery";
 import { Hero } from "@/components/sections/Hero";
+import { HowItWorks } from "@/components/sections/HowItWorks";
 import { Park } from "@/components/sections/Park";
 import { Reviews } from "@/components/sections/Reviews";
 import { Rooms } from "@/components/sections/Rooms";
 import { Services } from "@/components/sections/Services";
+import { Stays } from "@/components/sections/Stays";
+import { LandingShell } from "@/components/motion/LandingShell";
 import { getCatalog } from "@/lib/data/catalog";
 import { hotelJsonLd } from "@/lib/seo";
 
@@ -22,14 +26,19 @@ export default async function HomePage() {
           __html: JSON.stringify(hotelJsonLd(catalog.rooms.length)).replace(/</g, "\\u003c"),
         }}
       />
-      <Hero />
-      <Rooms rooms={catalog.rooms} />
-      <Park prices={catalog.dayPassPrices} />
-      <Services />
-      <Gallery />
-      <Reviews />
-      <Faq />
-      <Contact />
+      <LandingShell>
+        <Hero />
+        <Stays rooms={catalog.rooms} dayPassPrices={catalog.dayPassPrices} />
+        <Rooms rooms={catalog.rooms} />
+        <Park prices={catalog.dayPassPrices} />
+        <HowItWorks />
+        <Services />
+        <Gallery />
+        <Reviews />
+        <Faq />
+        <Closing />
+        <Contact />
+      </LandingShell>
     </>
   );
 }

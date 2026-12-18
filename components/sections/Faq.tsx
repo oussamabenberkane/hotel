@@ -1,19 +1,17 @@
 import { faq, faqSection } from "@/content/faq";
 import { Container } from "@/components/ui/Container";
-import { Reveal } from "@/components/ui/Reveal";
+import { Fade } from "@/components/motion/Fade";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { FaqAccordion } from "./FaqAccordion";
 
 export function Faq() {
   return (
-    <section id="faq" aria-labelledby="faq-title" className="bg-sand-50 section-y">
-      <Container className="grid gap-10 lg:grid-cols-[0.8fr_1.2fr] lg:gap-20">
-        <Reveal>
-          <SectionHeading id="faq-title" title={faqSection.title} intro={faqSection.intro} />
-        </Reveal>
-        <Reveal>
+    <section id="faq" aria-labelledby="faq-title" className="section-y">
+      <Container className="grid gap-12 lg:grid-cols-[0.8fr_1.2fr] lg:gap-24">
+        <SectionHeading id="faq-title" title={faqSection.title} intro={faqSection.intro} />
+        <Fade delay={0.2}>
           <FaqAccordion items={faq} />
-        </Reveal>
+        </Fade>
       </Container>
     </section>
   );

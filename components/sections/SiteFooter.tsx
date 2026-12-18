@@ -3,16 +3,14 @@ import { ctas, footer, legal, site } from "@/content/site";
 import { getNav } from "@/lib/nav";
 import { Container } from "@/components/ui/Container";
 import { Logo } from "@/components/ui/Logo";
-import { Wave } from "@/components/ui/Wave";
 
 export function SiteFooter() {
   const nav = getNav();
   const social = site.social.filter((s) => s.href);
   return (
-    <footer className="on-dark bg-accent-900 text-primary-100">
-      <Wave flip className="text-sand-50 -mb-px" />
+    <footer className="on-dark bg-abyss-950 text-mist border-t border-white/10">
       <Container
-        className={`grid gap-10 py-12 sm:grid-cols-2 ${social.length > 0 ? "lg:grid-cols-[1.4fr_1fr_1fr_1fr]" : "lg:grid-cols-[1.4fr_1fr_1fr]"}`}
+        className={`grid gap-10 py-14 sm:grid-cols-2 ${social.length > 0 ? "lg:grid-cols-[1.4fr_1fr_1fr_1fr]" : "lg:grid-cols-[1.4fr_1fr_1fr]"}`}
       >
         <div>
           <Logo tone="light" />
@@ -20,11 +18,14 @@ export function SiteFooter() {
         </div>
 
         <nav aria-label="Pied de page">
-          <h2 className="font-display text-lg font-medium text-white">Explorer</h2>
+          <h2 className="font-display text-xl font-light text-white">Explorer</h2>
           <ul className="mt-4 space-y-2 text-[0.9375rem]">
             {nav.map((item) => (
               <li key={item.href}>
-                <a href={`/${item.href}`} className="hover:text-white hover:underline">
+                <a
+                  href={`/${item.href}`}
+                  className="transition-colors duration-200 hover:text-white hover:underline hover:underline-offset-4"
+                >
                   {item.label}
                 </a>
               </li>
@@ -33,25 +34,37 @@ export function SiteFooter() {
         </nav>
 
         <div>
-          <h2 className="font-display text-lg font-medium text-white">Informations</h2>
+          <h2 className="font-display text-xl font-light text-white">Informations</h2>
           <ul className="mt-4 space-y-2 text-[0.9375rem]">
             <li>
-              <Link href="/reservation" className="hover:text-white hover:underline">
+              <Link
+                href="/reservation"
+                className="transition-colors duration-200 hover:text-white hover:underline hover:underline-offset-4"
+              >
                 {ctas.primary}
               </Link>
             </li>
             <li>
-              <Link href="/billets" className="hover:text-white hover:underline">
+              <Link
+                href="/billets"
+                className="transition-colors duration-200 hover:text-white hover:underline hover:underline-offset-4"
+              >
                 Billets parc aquatique
               </Link>
             </li>
             <li>
-              <Link href={`/${legal.mentions.slug}`} className="hover:text-white hover:underline">
+              <Link
+                href={`/${legal.mentions.slug}`}
+                className="transition-colors duration-200 hover:text-white hover:underline hover:underline-offset-4"
+              >
                 {legal.mentions.title}
               </Link>
             </li>
             <li>
-              <Link href={`/${legal.privacy.slug}`} className="hover:text-white hover:underline">
+              <Link
+                href={`/${legal.privacy.slug}`}
+                className="transition-colors duration-200 hover:text-white hover:underline hover:underline-offset-4"
+              >
                 {legal.privacy.title}
               </Link>
             </li>
@@ -60,7 +73,7 @@ export function SiteFooter() {
 
         {social.length > 0 ? (
           <div>
-            <h2 className="font-display text-lg font-medium text-white">Suivez-nous</h2>
+            <h2 className="font-display text-xl font-light text-white">Suivez-nous</h2>
             <ul className="mt-4 space-y-2 text-[0.9375rem]">
               {social.map((item) => (
                 <li key={item.label}>
@@ -68,7 +81,7 @@ export function SiteFooter() {
                     href={item.href}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="hover:text-white hover:underline"
+                    className="transition-colors duration-200 hover:text-white hover:underline hover:underline-offset-4"
                   >
                     {item.label}
                   </a>
@@ -78,7 +91,7 @@ export function SiteFooter() {
           </div>
         ) : null}
       </Container>
-      <Container className="border-t border-white/15 py-6 text-sm">
+      <Container className="border-t border-white/10 py-6 text-sm">
         © {new Date().getFullYear()} {site.name}. {footer.rights}
       </Container>
     </footer>

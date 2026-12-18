@@ -6,7 +6,7 @@ export function RequestRoomButton({ slug, label }: { slug: string; label: string
   return (
     <Link
       href={`/reservation?room=${encodeURIComponent(slug)}`}
-      className={buttonClasses("secondary", "md")}
+      className={buttonClasses("glass", "md")}
     >
       {label}
     </Link>

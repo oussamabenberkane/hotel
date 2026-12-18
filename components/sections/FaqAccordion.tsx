@@ -8,7 +8,7 @@ export function FaqAccordion({ items }: { items: FaqItem[] }) {
   const [openId, setOpenId] = useState<string | null>(null);
 
   return (
-    <div className="divide-sand-200 border-sand-200 divide-y border-y">
+    <div className="divide-y divide-white/15 border-y border-white/15">
       {items.map((item) => {
         const open = openId === item.id;
         const panelId = `faq-panel-${item.id}`;
@@ -22,11 +22,11 @@ export function FaqAccordion({ items }: { items: FaqItem[] }) {
                 aria-expanded={open}
                 aria-controls={panelId}
                 onClick={() => setOpenId(open ? null : item.id)}
-                className="text-accent-800 hover:text-primary-600 flex w-full cursor-pointer items-center justify-between gap-4 py-4 text-left text-base font-semibold transition-colors duration-200 sm:text-lg"
+                className="text-foam hover:text-sun-300 flex w-full cursor-pointer items-center justify-between gap-4 py-5 text-left text-base font-semibold transition-colors duration-200 sm:text-lg"
               >
                 {item.question}
                 <ChevronDownIcon
-                  className={`text-primary-600 size-6 shrink-0 transition-transform duration-300 motion-reduce:transition-none ${
+                  className={`text-sun-400 size-6 shrink-0 transition-transform duration-300 motion-reduce:transition-none ${
                     open ? "rotate-180" : ""
                   }`}
                 />
@@ -41,7 +41,7 @@ export function FaqAccordion({ items }: { items: FaqItem[] }) {
               }`}
             >
               <div className="overflow-hidden" inert={!open}>
-                <p className="text-ink-muted pb-5">{item.answer}</p>
+                <p className="text-mist max-w-prose pb-6">{item.answer}</p>
               </div>
             </div>
           </div>

@@ -44,7 +44,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="fr-FR" className={`${display.variable} ${body.variable}`}>
       <body>
         <noscript>
-          <style>{".reveal{opacity:1!important;transform:none!important}"}</style>
+          <style>
+            {"[data-m]{opacity:1!important;transform:none!important;clip-path:none!important}"}
+          </style>
         </noscript>
         {children}
       </body>

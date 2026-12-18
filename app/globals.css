@@ -31,6 +31,15 @@
   --color-ink-muted: #46606e;
   --color-surface: #f4fbfb;
 
+  /* Night palette for the landing page. Sun is lifted from the sunset photo. */
+  --color-abyss-950: #04121f;
+  --color-sun-300: #f8cf8f;
+  --color-sun-400: #f3b562;
+  --color-sun-500: #e99b3b;
+  --color-tide: #3db6bf;
+  --color-foam: #eaf6f6;
+  --color-mist: #a9c3cc;
+
   --font-display: var(--font-fraunces), ui-serif, Georgia, serif;
   --font-sans: var(--font-figtree), ui-sans-serif, system-ui, sans-serif;
 
@@ -40,6 +49,15 @@
 
   --animate-drift-a: drift-a 70s linear infinite;
   --animate-drift-b: drift-b 110s linear infinite;
+  --animate-wave-a: wave-slide 16s linear infinite;
+  --animate-wave-b: wave-slide 26s linear infinite reverse;
+}
+
+/* One wave period is 720 units and the svg is 4 periods wide, so -50% loops seamlessly. */
+@keyframes wave-slide {
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
 }
 
 @keyframes drift-a {
@@ -94,24 +112,9 @@
       "WONK" 0;
   }
 
-  /*
-   * Vertical rhythm. From lg up, padding scales with screen height so a whole
-   * section reads as one scene on a laptop instead of a long scroll.
-   */
+  /* Vertical rhythm: generous on purpose, so each section reads as its own scene. */
   .section-y {
-    padding-block: 3rem;
-  }
-
-  @media (min-width: 640px) {
-    .section-y {
-      padding-block: 4rem;
-    }
-  }
-
-  @media (min-width: 1024px) {
-    .section-y {
-      padding-block: clamp(2rem, 5.5svh, 3.75rem);
-    }
+    padding-block: clamp(4.5rem, 10svh, 8rem);
   }
 
   /* Seamless caustic light, animated with transforms only (compositor-friendly). */
@@ -155,18 +158,44 @@
     opacity: 0.09;
   }
 
-  /* Scroll reveal. Content stays visible without JS (see <noscript> in layout). */
-  .reveal {
-    opacity: 0;
-    transform: translateY(14px);
-    transition:
-      opacity 0.7s cubic-bezier(0.22, 1, 0.36, 1),
-      transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+  /* Quiet underline that grows on hover. Also reacts to a hovered .group parent. */
+  .link-slide {
+    background: linear-gradient(currentColor, currentColor) 0 100% / 2.25rem 1.5px no-repeat;
+    padding-bottom: 3px;
+    transition: background-size 0.4s cubic-bezier(0.22, 1, 0.36, 1);
   }
 
-  .reveal.is-in {
-    opacity: 1;
-    transform: none;
+  .link-slide:hover,
+  .group:hover .link-slide,
+  .group:focus-visible .link-slide {
+    background-size: 100% 1.5px;
+  }
+
+  /* Form controls on the night palette (the booking bar). */
+  .field-dark {
+    display: block;
+    width: 100%;
+    min-height: 3rem;
+    border-radius: 0;
+    border: 1px solid rgb(234 246 246 / 0.24);
+    background: rgb(4 18 31 / 0.55);
+    padding: 0.625rem 0.875rem;
+    color: var(--color-foam);
+    color-scheme: dark;
+    font: inherit;
+    line-height: 1.4;
+    transition:
+      border-color 0.2s ease,
+      background-color 0.2s ease;
+  }
+
+  .field-dark:hover {
+    border-color: var(--color-sun-400);
+  }
+
+  .field-dark:focus-visible {
+    outline: 2px solid var(--color-sun-400);
+    outline-offset: 1px;
   }
 
   /* Form controls share one look. */
@@ -207,13 +236,12 @@
     scroll-behavior: auto;
   }
 
-  .caustics > span {
+  .caustics > span,
+  .wave-layer {
     animation: none;
   }
 
-  .reveal {
-    opacity: 1;
-    transform: none;
+  .link-slide {
     transition: none;
   }
 
@@ -385,6 +413,49 @@
 
 @media (prefers-reduced-motion: reduce) {
   .drawer[open] {
+    animation: none;
+  }
+}
+
+/* Menu links arrive one after another once the drawer is open. */
+@keyframes drawer-item {
+  from {
+    opacity: 0;
+    transform: translateX(18px);
+  }
+}
+
+.drawer[open] .drawer-item {
+  animation: drawer-item 0.55s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation-delay: calc(var(--i, 0) * 55ms + 140ms);
+}
+
+/* Photo lightbox: the picture eases in while the backdrop dims. */
+@keyframes lightbox-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+@keyframes lightbox-backdrop {
+  from {
+    opacity: 0;
+  }
+}
+
+.lightbox[open] {
+  animation: lightbox-in 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.lightbox[open]::backdrop {
+  animation: lightbox-backdrop 0.4s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drawer[open] .drawer-item,
+  .lightbox[open],
+  .lightbox[open]::backdrop {
     animation: none;
   }
 }

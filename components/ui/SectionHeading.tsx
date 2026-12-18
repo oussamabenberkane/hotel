@@ -1,34 +1,34 @@
 import type { ReactNode } from "react";
+import { Fade } from "@/components/motion/Fade";
+import { WordReveal } from "@/components/motion/WordReveal";
 
+/**
+ * Section title in the night palette. The title unmasks word by word and the
+ * lead sentence fades in just after it. Left aligned, never centered.
+ */
 export function SectionHeading({
   id,
   title,
   intro,
-  tone = "light",
   className = "",
 }: {
   id: string;
   title: string;
   intro?: ReactNode;
-  tone?: "light" | "dark";
   className?: string;
 }) {
   return (
-    <div className={`max-w-2xl ${className}`}>
+    <div className={`max-w-3xl ${className}`}>
       <h2
         id={id}
-        className={`font-display text-[1.875rem] leading-[1.1] font-medium tracking-tight text-balance sm:text-4xl lg:text-[clamp(2rem,5.2svh,2.875rem)] ${
-          tone === "dark" ? "text-white" : "text-accent-800"
-        }`}
+        className="font-display text-foam text-[2.125rem] leading-[1.04] font-light tracking-[-0.015em] text-balance sm:text-5xl lg:text-[clamp(2.75rem,4.6vw,4rem)]"
       >
-        {title}
+        <WordReveal text={title} />
       </h2>
       {intro ? (
-        <p
-          className={`mt-3 text-base text-pretty sm:text-lg ${tone === "dark" ? "text-primary-100" : "text-ink-muted"}`}
-        >
+        <Fade as="p" delay={0.35} className="text-mist mt-5 max-w-xl text-lg text-pretty">
           {intro}
-        </p>
+        </Fade>
       ) : null}
     </div>
   );
