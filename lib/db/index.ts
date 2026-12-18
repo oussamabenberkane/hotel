@@ -16,8 +16,29 @@ export type DbOrTx = Pick<Db, "select" | "insert" | "update" | "delete" | "execu
 type Cache = { url: string; db: Db; pool: Pool };
 const globalForDb = globalThis as unknown as { __aquaDb?: Cache };
 
+/**
+ * Neon's integration injects `sslmode=require`, which pg currently treats as
+ * `verify-full` and warns it will change. Pin the current behaviour explicitly.
+ */
+function normalizeSslMode(url: string): string {
+  try {
+    const parsed = new URL(url);
+    if (parsed.searchParams.get("sslmode") === "require") {
+      parsed.searchParams.set("sslmode", "verify-full");
+      return parsed.toString();
+    }
+  } catch {
+    // Not a parseable URL: leave it for pg to report.
+  }
+  return url;
+}
+
 function createClient(url: string) {
-  const pool = new Pool({ connectionString: url, max: 5, idleTimeoutMillis: 10_000 });
+  const pool = new Pool({
+    connectionString: normalizeSslMode(url),
+    max: 5,
+    idleTimeoutMillis: 10_000,
+  });
   pool.on("error", (error) => console.error("pg pool error", error));
   return Object.assign(drizzle(pool, { schema }), { $pool: pool });
 }
