@@ -1,0 +1,390 @@
+@import "tailwindcss";
+
+/*
+ * Design tokens. Palette roles:
+ *   primary = turquoise (lagon), accent = deep blue (abysse),
+ *   sand = warm neutral, ink = text, surface = pale aqua page tint.
+ * primary-600 is the darkest turquoise that still gives 4.5:1 with white text.
+ */
+@theme {
+  --color-primary-50: #eaf8f8;
+  --color-primary-100: #cdeff0;
+  --color-primary-200: #9fe0e3;
+  --color-primary-300: #6dcdd3;
+  --color-primary-400: #3db6bf;
+  --color-primary-500: #1e9ba6;
+  --color-primary-600: #0b7f8c;
+  --color-primary-700: #0a6671;
+  --color-primary-800: #0a4f59;
+
+  --color-accent-600: #1b5586;
+  --color-accent-700: #123f66;
+  --color-accent-800: #0a2e4d;
+  --color-accent-900: #071f36;
+
+  --color-sand-50: #fbf7f0;
+  --color-sand-100: #f5ede0;
+  --color-sand-200: #eadfcb;
+  --color-sand-300: #d9c8a8;
+
+  --color-ink: #14303f;
+  --color-ink-muted: #46606e;
+  --color-surface: #f4fbfb;
+
+  --font-display: var(--font-fraunces), ui-serif, Georgia, serif;
+  --font-sans: var(--font-figtree), ui-sans-serif, system-ui, sans-serif;
+
+  --radius-pebble: 0;
+
+  --shadow-float: 0 1px 2px rgb(10 46 77 / 0.06), 0 12px 32px -8px rgb(10 46 77 / 0.18);
+
+  --animate-drift-a: drift-a 70s linear infinite;
+  --animate-drift-b: drift-b 110s linear infinite;
+}
+
+@keyframes drift-a {
+  to {
+    transform: translate3d(720px, 720px, 0);
+  }
+}
+
+@keyframes drift-b {
+  to {
+    transform: translate3d(-960px, 960px, 0);
+  }
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    scroll-padding-top: 5rem;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    background: var(--color-sand-50);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: 1.0625rem;
+    line-height: 1.65;
+    text-rendering: optimizeLegibility;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-accent-600);
+    outline-offset: 3px;
+    border-radius: 0;
+  }
+
+  .on-dark :focus-visible {
+    outline-color: var(--color-primary-200);
+  }
+
+  ::selection {
+    background: var(--color-primary-200);
+    color: var(--color-accent-900);
+  }
+}
+
+@layer components {
+  /* Soft, "wonky" optical display serif tuned for water: round terminals, large optical size. */
+  .font-display {
+    font-variation-settings:
+      "SOFT" 100,
+      "WONK" 0;
+  }
+
+  /*
+   * Vertical rhythm. From lg up, padding scales with screen height so a whole
+   * section reads as one scene on a laptop instead of a long scroll.
+   */
+  .section-y {
+    padding-block: 3rem;
+  }
+
+  @media (min-width: 640px) {
+    .section-y {
+      padding-block: 4rem;
+    }
+  }
+
+  @media (min-width: 1024px) {
+    .section-y {
+      padding-block: clamp(2rem, 5.5svh, 3.75rem);
+    }
+  }
+
+  /* Seamless caustic light, animated with transforms only (compositor-friendly). */
+  .caustics {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+  }
+
+  .caustics > span {
+    position: absolute;
+    top: -960px;
+    left: -960px;
+    right: 0;
+    bottom: 0;
+    background-image: url("/brand/caustics.webp");
+    background-repeat: repeat;
+    will-change: transform;
+  }
+
+  .caustics > span:nth-child(1) {
+    background-size: 720px 720px;
+    animation: var(--animate-drift-a);
+    opacity: 0.55;
+  }
+
+  .caustics > span:nth-child(2) {
+    background-size: 960px 960px;
+    left: 0;
+    right: -960px;
+    animation: var(--animate-drift-b);
+    opacity: 0.35;
+  }
+
+  .caustics[data-soft] > span:nth-child(1) {
+    opacity: 0.14;
+  }
+
+  .caustics[data-soft] > span:nth-child(2) {
+    opacity: 0.09;
+  }
+
+  /* Scroll reveal. Content stays visible without JS (see <noscript> in layout). */
+  .reveal {
+    opacity: 0;
+    transform: translateY(14px);
+    transition:
+      opacity 0.7s cubic-bezier(0.22, 1, 0.36, 1),
+      transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .reveal.is-in {
+    opacity: 1;
+    transform: none;
+  }
+
+  /* Form controls share one look. */
+  .field {
+    display: block;
+    width: 100%;
+    min-height: 3rem;
+    border-radius: 0;
+    border: 1.5px solid var(--color-sand-300);
+    background: #fff;
+    padding: 0.625rem 0.875rem;
+    color: var(--color-ink);
+    font: inherit;
+    line-height: 1.4;
+  }
+
+  .field::placeholder {
+    color: #6b8290;
+  }
+
+  .field:hover {
+    border-color: var(--color-primary-400);
+  }
+
+  .field:focus-visible {
+    outline: 3px solid var(--color-accent-600);
+    outline-offset: 1px;
+    border-color: var(--color-accent-600);
+  }
+
+  .field[aria-invalid="true"] {
+    border-color: #b42318;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .caustics > span {
+    animation: none;
+  }
+
+  .reveal {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+  }
+}
+
+/*
+ * Reservation calendar. Day cells are soft pebbles; the chosen stay is a band of
+ * lagon water running behind them, capped by deep-blue start and end stones.
+ * Hatched cells are dates the hotel cannot take; faded cells are simply out of reach.
+ */
+@layer components {
+  .cal-cell {
+    --band: var(--color-primary-100);
+    height: 2.75rem;
+    padding: 0;
+    text-align: center;
+    background-repeat: no-repeat;
+  }
+
+  .cal-cell[data-preview] {
+    --band: color-mix(in srgb, var(--color-primary-100) 65%, white);
+  }
+
+  .cal-cell[data-band="mid"] {
+    background-color: var(--band);
+  }
+
+  .cal-cell[data-band="mid"][data-edge~="l"] {
+    border-radius: 0;
+  }
+
+  .cal-cell[data-band="mid"][data-edge~="r"] {
+    border-radius: 0;
+  }
+
+  .cal-cell[data-band="start"] {
+    background-image: linear-gradient(to right, transparent 50%, var(--band) 50%);
+  }
+
+  .cal-cell[data-band="end"] {
+    background-image: linear-gradient(to left, transparent 50%, var(--band) 50%);
+  }
+
+  .cal-day {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 100%;
+    height: 100%;
+    min-width: 2.75rem;
+    border-radius: 0;
+    color: var(--color-accent-800);
+    font-size: 1rem;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+    transition:
+      background-color 0.15s ease,
+      color 0.15s ease;
+  }
+
+  .cal-day:hover:not([aria-disabled="true"]) {
+    background-color: var(--color-primary-100);
+  }
+
+  .cal-cell[data-band] .cal-day:hover:not([aria-disabled="true"], [data-edge]) {
+    background-color: var(--color-primary-200);
+  }
+
+  .cal-day:focus-visible {
+    outline: none;
+    box-shadow:
+      0 0 0 2px #fff,
+      0 0 0 4.5px var(--color-accent-600);
+  }
+
+  .cal-day[data-today]::after {
+    content: "";
+    position: absolute;
+    bottom: 0.4rem;
+    left: 50%;
+    width: 0.25rem;
+    height: 0.25rem;
+    margin-left: -0.125rem;
+    border-radius: 0;
+    background: currentColor;
+  }
+
+  /* Start and end stones: slightly irregular, like river pebbles. */
+  .cal-day[data-edge] {
+    background-color: var(--color-accent-800);
+    color: #fff;
+    border-radius: 0;
+  }
+
+  .cal-day[data-edge]:hover:not([aria-disabled="true"]) {
+    background-color: var(--color-accent-700);
+  }
+
+  .cal-day[data-edge="preview"] {
+    background-color: #fff;
+    color: var(--color-accent-800);
+    box-shadow: inset 0 0 0 2px var(--color-accent-800);
+  }
+
+  .cal-day[data-state="past"],
+  .cal-day[data-state="dim"] {
+    color: #6b8290;
+    cursor: not-allowed;
+  }
+
+  .cal-day[data-state="blocked"] {
+    background-color: var(--color-sand-100);
+    background-image: repeating-linear-gradient(
+      135deg,
+      transparent 0 5px,
+      rgb(179 150 98 / 0.4) 5px 6px
+    );
+    color: #5b6e79;
+    cursor: not-allowed;
+  }
+
+  /* A blocked day you may still leave on (the night before is free). */
+  .cal-day[data-state="blocked"][aria-disabled="false"] {
+    cursor: pointer;
+    box-shadow: inset 0 0 0 1.5px var(--color-accent-600);
+  }
+
+  @keyframes tide-fill {
+    from {
+      clip-path: inset(0 100% 0 0);
+    }
+    to {
+      clip-path: inset(0 0 0 0);
+    }
+  }
+
+  .cal-cell[data-tide] {
+    animation: tide-fill 0.34s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    animation-delay: calc(min(var(--i, 0), 16) * 26ms);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cal-cell[data-tide] {
+    animation: none;
+  }
+
+  .cal-day {
+    transition: none;
+  }
+}
+
+/* Mobile menu drawer: slides in from the right when opened. */
+@keyframes drawer-in {
+  from {
+    transform: translateX(100%);
+  }
+}
+
+.drawer[open] {
+  animation: drawer-in 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drawer[open] {
+    animation: none;
+  }
+}

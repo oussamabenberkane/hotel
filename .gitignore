@@ -1,6 +1,10 @@
 node_modules
 .next
 out
-.env*
-!.env.example
+.env
+.env.local
+.env.*.local
 *.tsbuildinfo
+next-env.d.ts
+.vercel
+.playwright-mcp
