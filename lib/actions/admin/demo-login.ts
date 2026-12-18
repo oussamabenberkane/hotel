@@ -3,17 +3,14 @@
 import { headers } from "next/headers";
 import { APIError } from "better-auth/api";
 import { getAuth } from "@/lib/auth";
-import { getDemoCredentials, isDemoLoginEnabled } from "@/lib/demo-accounts";
+import { getDemoCredentials } from "@/lib/demo-accounts";
 import { DomainError } from "@/lib/domain/errors";
 import { runAction } from "./result";
 
-/**
- * Signs in as one of the test accounts without the browser ever seeing its password.
- * Refuses outright unless demo login is enabled (see lib/demo-accounts.ts).
- */
+/** Signs in as one of the test accounts without the browser ever seeing its password. */
 export async function demoSignInAction(role: string) {
   return runAction(async () => {
-    const account = isDemoLoginEnabled() ? getDemoCredentials(role) : null;
+    const account = getDemoCredentials(role);
     if (!account) throw new DomainError("NOT_FOUND", "Connexion de test indisponible.");
     try {
       await getAuth().api.signInEmail({

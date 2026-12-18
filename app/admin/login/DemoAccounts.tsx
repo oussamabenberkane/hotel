@@ -7,8 +7,7 @@ import { demoSignInAction } from "@/lib/actions/admin/demo-login";
 import type { DemoAccount } from "@/lib/demo-accounts";
 
 /**
- * One-click sign-in for the test accounts, one card per role. Only rendered when the server
- * lists accounts (development, or DEMO_LOGIN=true): the passwords never reach the browser.
+ * One-click sign-in for the test accounts, one card per role. The passwords stay on the server.
  */
 export function DemoAccounts({ accounts }: { accounts: DemoAccount[] }) {
   const router = useRouter();
@@ -49,7 +48,7 @@ export function DemoAccounts({ accounts }: { accounts: DemoAccount[] }) {
         />
       </div>
       <p className="text-ink-muted mt-2 text-center text-[0.8125rem]">
-        Réservé aux environnements de test. Un clic ouvre la session du rôle choisi.
+        Un clic ouvre la session du rôle choisi.
       </p>
 
       {error ? (
