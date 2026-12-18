@@ -3,7 +3,9 @@ import Image from "next/image";
 import { redirect } from "next/navigation";
 import { AdminBrand } from "@/components/admin/Brand";
 import { hero, site } from "@/content/site";
+import { listDemoAccounts } from "@/lib/demo-accounts";
 import { getSessionUser } from "@/lib/session";
+import { DemoAccounts } from "./DemoAccounts";
 import { LoginForm } from "./LoginForm";
 
 export const metadata: Metadata = { title: "Connexion" };
@@ -49,6 +51,7 @@ export default async function LoginPage() {
             Entrez l’adresse e-mail et le mot de passe de votre compte.
           </p>
           <LoginForm />
+          <DemoAccounts accounts={listDemoAccounts()} />
           <p className="text-ink-muted mt-6 text-center text-sm">
             Accès réservé à l’équipe de {site.name}.
           </p>

@@ -18,11 +18,18 @@ async function main() {
   const { createDayPassRequest } = await import("../lib/domain/day-passes");
   const { createReceptionist } = await import("../lib/domain/users");
   const { addDays, todayInAlgiers } = await import("../lib/dates");
-  const { eq } = await import("drizzle-orm");
+  const { eq, inArray } = await import("drizzle-orm");
+
+  const { getDemoCredentials } = await import("../lib/demo-accounts");
+  const { ensureOwner } = await import("../lib/domain/users");
 
   const db = getDb();
-  const [owner] = await db.select().from(user).where(eq(user.role, "owner"));
-  if (!owner) throw new Error("Run npm run db:seed first (owner account).");
+  // The test accounts behind the login-page buttons (lib/demo-accounts.ts).
+  const demoOwner = getDemoCredentials("owner")!;
+  const demoReception = getDemoCredentials("receptionist")!;
+  await ensureOwner({ name: "Propriétaire", ...demoOwner });
+  const [owner] = await db.select().from(user).where(eq(user.email, demoOwner.email));
+  if (!owner) throw new Error("Could not create the demo owner account.");
   const actor = { id: owner.id, role: "owner" as const };
   const types = await db.select().from(roomTypes);
   const t = (slug: string) => types.find((x) => x.slug === slug)?.id ?? null;
@@ -114,11 +121,15 @@ async function main() {
     null,
   );
 
-  await createReceptionist(
-    { name: "Amel Réception", email: "reception@aqua.local", password: "ReceptionPass-123" },
-    actor,
-  ).catch(() => undefined);
-  console.log("demo data ready: owner@aqua.local / reception@aqua.local");
+  await createReceptionist({ name: "Amel Réception", ...demoReception }, actor).catch(
+    () => undefined,
+  );
+  // Test accounts skip the "temporary password" screen, so one click lands on the dashboard.
+  await db
+    .update(user)
+    .set({ mustChangePassword: false, isActive: true })
+    .where(inArray(user.email, [demoOwner.email, demoReception.email]));
+  console.log(`demo data ready: ${demoOwner.email} / ${demoReception.email}`);
   await closeDb();
 }
 
