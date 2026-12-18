@@ -270,7 +270,7 @@ export function RangeCalendar({
           aria-label={copy.prevMonth}
           aria-disabled={view <= minMonth}
           onClick={() => view > minMonth && showMonth(addMonths(view, -1))}
-          className="text-accent-800 bg-primary-50 hover:bg-primary-100 aria-disabled:hover:bg-primary-50 absolute top-0 left-0 z-10 grid size-11 place-items-center aria-disabled:cursor-not-allowed aria-disabled:opacity-35"
+          className="text-accent-800 bg-primary-50 hover:bg-primary-100 aria-disabled:hover:bg-primary-50 absolute top-0 left-0 z-10 grid size-11 cursor-pointer place-items-center transition-colors duration-200 aria-disabled:cursor-not-allowed aria-disabled:opacity-35"
         >
           <ChevronLeftIcon className="size-5" />
         </button>
@@ -279,7 +279,7 @@ export function RangeCalendar({
           aria-label={copy.nextMonth}
           aria-disabled={view >= maxView}
           onClick={() => view < maxView && showMonth(addMonths(view, 1))}
-          className="text-accent-800 bg-primary-50 hover:bg-primary-100 aria-disabled:hover:bg-primary-50 absolute top-0 right-0 z-10 grid size-11 place-items-center aria-disabled:cursor-not-allowed aria-disabled:opacity-35"
+          className="text-accent-800 bg-primary-50 hover:bg-primary-100 aria-disabled:hover:bg-primary-50 absolute top-0 right-0 z-10 grid size-11 cursor-pointer place-items-center transition-colors duration-200 aria-disabled:cursor-not-allowed aria-disabled:opacity-35"
         >
           <ChevronRightIcon className="size-5" />
         </button>

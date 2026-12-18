@@ -29,7 +29,7 @@ export function MobileMenu() {
         aria-label="Ouvrir le menu"
         aria-expanded={open}
         aria-controls="mobile-menu"
-        className="text-accent-800 hover:bg-primary-100 grid size-11 place-items-center xl:hidden"
+        className="text-accent-800 hover:bg-primary-100 grid size-11 cursor-pointer place-items-center transition-colors duration-200 active:scale-95 xl:hidden"
       >
         <MenuIcon className="size-6" />
       </button>
@@ -82,7 +82,8 @@ export function MobileMenu() {
             </Button>
             <a
               href="/billets"
-              className=" border-[1.5px] border-white/40 px-4 py-4 text-center font-semibold hover:bg-white/10"
+              onClick={() => setOpen(false)}
+              className="cursor-pointer border-[1.5px] border-white/40 px-4 py-4 text-center font-semibold transition-all duration-200 hover:border-white hover:bg-white/15 active:scale-[0.98]"
             >
               {ctas.secondary}
             </a>

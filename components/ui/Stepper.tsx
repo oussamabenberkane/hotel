@@ -35,7 +35,7 @@ export function Stepper({ id, label, value, min, max, onChange, noun, error, nam
           onClick={() => onChange(clamp(value - 1))}
           disabled={value <= min}
           aria-label={`Retirer un ${noun}`}
-          className="text-primary-700 hover:bg-primary-100 grid size-11 place-items-center disabled:opacity-35"
+          className="text-primary-700 hover:bg-primary-100 grid size-11 cursor-pointer place-items-center transition-colors duration-200 active:scale-90 disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent"
         >
           <MinusIcon className="size-5" />
         </button>
@@ -60,7 +60,7 @@ export function Stepper({ id, label, value, min, max, onChange, noun, error, nam
           onClick={() => onChange(clamp(value + 1))}
           disabled={value >= max}
           aria-label={`Ajouter un ${noun}`}
-          className="text-primary-700 hover:bg-primary-100 grid size-11 place-items-center disabled:opacity-35"
+          className="text-primary-700 hover:bg-primary-100 grid size-11 cursor-pointer place-items-center transition-colors duration-200 active:scale-90 disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent"
         >
           <PlusIcon className="size-5" />
         </button>

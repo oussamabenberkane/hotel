@@ -9,11 +9,7 @@ export function SiteHeader() {
   return (
     <header className="border-primary-100 sticky top-0 z-40 border-b bg-white/95">
       <Container className="flex h-16 items-center justify-between gap-4 xl:h-[4.5rem]">
-        <Link
-          href="/"
-          aria-label={`${site.name}, retour à l’accueil`}
-          className="shrink-0"
-        >
+        <Link href="/" aria-label={`${site.name}, retour à l’accueil`} className="shrink-0">
           <Logo />
         </Link>
 

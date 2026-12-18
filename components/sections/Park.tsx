@@ -58,7 +58,7 @@ export function Park() {
               </Button>
               <Link
                 href="/reservation"
-                className="inline-flex min-h-14 items-center border-[1.5px] border-white/50 px-7 py-4 font-semibold hover:bg-white/10"
+                className="inline-flex min-h-14 cursor-pointer items-center border-[1.5px] border-white/50 px-7 py-4 font-semibold transition-all duration-200 hover:-translate-y-0.5 hover:border-white hover:bg-white/15 active:translate-y-0 active:scale-[0.98]"
               >
                 {ctas.primary}
               </Link>

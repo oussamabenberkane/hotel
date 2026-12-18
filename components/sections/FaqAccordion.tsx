@@ -22,7 +22,7 @@ export function FaqAccordion({ items }: { items: FaqItem[] }) {
                 aria-expanded={open}
                 aria-controls={panelId}
                 onClick={() => setOpenId(open ? null : item.id)}
-                className="text-accent-800 flex w-full items-center justify-between gap-4 py-4 text-left text-base font-semibold sm:text-lg"
+                className="text-accent-800 hover:text-primary-600 flex w-full cursor-pointer items-center justify-between gap-4 py-4 text-left text-base font-semibold transition-colors duration-200 sm:text-lg"
               >
                 {item.question}
                 <ChevronDownIcon

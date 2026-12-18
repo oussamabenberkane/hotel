@@ -34,10 +34,7 @@ export function ReservationRecap({ recap, onReset }: { recap: BookingRecap; onRe
   ];
 
   return (
-    <div
-      role="status"
-      className="shadow-float mx-auto max-w-2xl bg-white p-6 sm:p-9"
-    >
+    <div role="status" className="shadow-float mx-auto max-w-2xl bg-white p-6 sm:p-9">
       <span className="bg-primary-100 text-primary-700 grid size-14 place-items-center">
         <CheckIcon className="size-7" />
       </span>

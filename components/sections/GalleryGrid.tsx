@@ -59,7 +59,7 @@ export function GalleryGrid({ items }: { items: GalleryItem[] }) {
                 ratio={item.ratio}
                 tone={tones[i % tones.length]}
                 shape="rounded"
-                className=" lg:aspect-auto! lg:h-full"
+                className="lg:aspect-auto! lg:h-full"
                 sizes="(min-width: 1024px) 24vw, 48vw"
               />
             </button>
@@ -103,7 +103,7 @@ export function GalleryGrid({ items }: { items: GalleryItem[] }) {
                 type="button"
                 onClick={() => step(-1)}
                 aria-label={gallerySection.previous}
-                className="grid size-12 place-items-center bg-white/15 hover:bg-white/25"
+                className="grid size-12 cursor-pointer place-items-center bg-white/15 transition-all duration-200 hover:scale-105 hover:bg-white/30 active:scale-95"
               >
                 <ChevronLeftIcon className="size-6" />
               </button>
@@ -111,7 +111,7 @@ export function GalleryGrid({ items }: { items: GalleryItem[] }) {
                 type="button"
                 onClick={() => setIndex(null)}
                 aria-label={gallerySection.close}
-                className="text-accent-800 hover:bg-primary-100 grid size-12 place-items-center bg-white"
+                className="text-accent-800 hover:bg-primary-100 grid size-12 cursor-pointer place-items-center bg-white transition-all duration-200 hover:scale-105 active:scale-95"
               >
                 <CloseIcon className="size-6" />
               </button>
@@ -119,7 +119,7 @@ export function GalleryGrid({ items }: { items: GalleryItem[] }) {
                 type="button"
                 onClick={() => step(1)}
                 aria-label={gallerySection.next}
-                className="grid size-12 place-items-center bg-white/15 hover:bg-white/25"
+                className="grid size-12 cursor-pointer place-items-center bg-white/15 transition-all duration-200 hover:scale-105 hover:bg-white/30 active:scale-95"
               >
                 <ChevronRightIcon className="size-6" />
               </button>
