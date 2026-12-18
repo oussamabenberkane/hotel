@@ -36,6 +36,12 @@ function createAuth() {
       additionalFields: {
         role: { type: "string", required: false, defaultValue: "receptionist", input: false },
         isActive: { type: "boolean", required: false, defaultValue: true, input: false },
+        mustChangePassword: {
+          type: "boolean",
+          required: false,
+          defaultValue: false,
+          input: false,
+        },
       },
     },
     session: { expiresIn: 60 * 60 * 24 * 7, updateAge: 60 * 60 * 24 },

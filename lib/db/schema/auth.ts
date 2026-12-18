@@ -18,6 +18,8 @@ export const user = pgTable("user", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   role: userRole("role").notNull().default("receptionist"),
   isActive: boolean("is_active").notNull().default(true),
+  /** True while the password is a temporary one (new account, owner reset). Cleared by the first change. */
+  mustChangePassword: boolean("must_change_password").notNull().default(false),
 });
 
 export const session = pgTable("session", {

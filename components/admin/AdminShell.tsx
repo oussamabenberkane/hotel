@@ -6,7 +6,7 @@ import { Logo } from "@/components/ui/Logo";
 import { getAuth } from "@/lib/auth";
 import { formatLong, todayInAlgiers } from "@/lib/dates";
 import { roleLabel } from "@/lib/admin/labels";
-import { requireRole } from "@/lib/authz";
+import { requireSignedIn } from "@/lib/authz";
 import type { SessionUser } from "@/lib/session";
 import { LogoutIcon, UserIcon } from "./icons";
 import { SidebarNav, type NavCounts } from "./SidebarNav";
@@ -14,7 +14,7 @@ import { ToastProvider } from "./Toast";
 
 async function signOut() {
   "use server";
-  await requireRole("owner", "receptionist");
+  await requireSignedIn();
   await getAuth().api.signOut({ headers: await headers() });
   redirect("/admin/login");
 }

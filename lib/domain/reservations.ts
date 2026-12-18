@@ -15,6 +15,7 @@ import {
 import { safeNotify, type NotifyEvent } from "@/lib/notify";
 import type { BookingData } from "@/lib/validation/booking";
 import type { Actor } from "./actor";
+import { normalizeGuestEmail } from "./email";
 import { DomainError, pgErrorCode } from "./errors";
 import { loadAvailability } from "./inventory-availability";
 import { quoteStay } from "./pricing";
@@ -764,7 +765,7 @@ export async function createReservationByStaff(
             status: "pending",
             source: input.source,
             fullName: input.fullName,
-            email: input.email ?? "",
+            email: normalizeGuestEmail(input.email),
             phone: input.phone,
             checkIn: input.checkIn,
             checkOut: input.checkOut,
@@ -805,7 +806,7 @@ export async function createReservationByStaff(
           status: input.status,
           source: input.source,
           fullName: input.fullName,
-          email: input.email ?? "",
+          email: normalizeGuestEmail(input.email),
           phone: input.phone,
           checkIn: input.checkIn,
           checkOut: input.checkOut,

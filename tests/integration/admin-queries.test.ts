@@ -39,12 +39,12 @@ describe("admin domain + queries (database)", { skip: !hasTestDatabase }, () => 
     );
     expect(r.email).toBe("");
     expect(r.status).toBe("confirmed");
-    // The confirmation message is addressed to "" and filtered out by notify().
+    // No guest message is built for an empty e-mail (and notify() would drop it anyway).
     const messages = buildMessages(
       { type: "reservation.confirmed", reservation: r },
       { hotelEmail: "h@x.dz", baseUrl: "http://x" },
     );
-    expect(messages.every((m) => m.to === "")).toBe(true);
+    expect(messages).toEqual([]);
   });
 
   it("notify() sends nothing and does not throw for a guest without e-mail", async () => {
@@ -67,6 +67,62 @@ describe("admin domain + queries (database)", { skip: !hasTestDatabase }, () => 
     delete process.env.RESEND_API_KEY;
     delete process.env.MAIL_FROM;
     vi.doUnmock("@/lib/email/send");
+  });
+
+  it("editing the settings changes what the public hours, FAQ and contact list show", async () => {
+    const { updateSetting, getSettings } = await import("@/lib/domain/settings");
+    const { getDb } = await import("@/lib/db");
+    const { hoursFromSettings, hoursRows } = await import("@/lib/hours");
+    const { buildFaq } = await import("@/content/faq");
+    const keys = [
+      "park.season",
+      "park.hours",
+      "hotel.check_in_time",
+      "hotel.check_out_time",
+    ] as const;
+    await updateSetting("hotel.check_in_time", "16:00", owner);
+    await updateSetting("hotel.check_out_time", "10:30", owner);
+    await updateSetting("park.hours", { open: "08:00", close: "20:00" }, owner);
+    await updateSetting("park.season", { open: "05-01", close: "10-15" }, owner);
+    const hours = hoursFromSettings(await getSettings(getDb(), keys));
+    expect(hours.checkIn).toBe("16:00");
+    expect(buildFaq(hours)[0]!.answer).toContain("à partir de 16 h et le départ avant 10 h 30");
+    expect(hoursRows(hours).find((r) => r.label === "Parc aquatique")!.value).toBe(
+      "8 h – 20 h, du 1er mai au 15 octobre",
+    );
+  });
+
+  it("a staff e-mail of only spaces is stored as '' and never matches a search", async () => {
+    const { createReservationByStaff } = await import("@/lib/domain/reservations");
+    const { listReservations } = await import("@/lib/queries/admin/reservations");
+    const { type } = await makeRoomType(1);
+    const r = await createReservationByStaff(
+      {
+        fullName: "Espaces Seulement",
+        email: "   ",
+        phone: "0555123457",
+        checkIn: "2031-05-01",
+        checkOut: "2031-05-02",
+        adults: 1,
+        children: 0,
+        roomTypeId: type.id,
+        source: "walk_in",
+        status: "confirmed",
+        autoAssign: true,
+      },
+      owner,
+    );
+    expect(r.email).toBe("");
+    const byAt = await listReservations({ q: "@", sort: "created", dir: "desc", page: 1 });
+    expect(byAt.rows.map((row) => row.id)).not.toContain(r.id);
+    const byName = await listReservations({
+      q: "Espaces Seulement",
+      sort: "created",
+      dir: "desc",
+      page: 1,
+    });
+    expect(byName.rows.map((row) => row.id)).toContain(r.id);
+    expect(byName.rows[0]!.email).toBe("");
   });
 
   it("staff can create a pending reservation without a room type; it holds no room", async () => {

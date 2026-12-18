@@ -154,30 +154,29 @@ export function ReservationExperience({
   if (recap) {
     return (
       <div className="bg-surface">
-        <Container className="py-10 lg:py-14">
-          <ReservationRecap
-            recap={recap}
-            onReset={() => {
-              setRecap(null);
-              update({ checkIn: "", checkOut: "", message: "" });
-            }}
-          />
-        </Container>
+        <ReservationRecap
+          recap={recap}
+          onReset={() => {
+            setRecap(null);
+            update({ checkIn: "", checkOut: "", message: "" });
+          }}
+        />
       </div>
     );
   }
 
   return (
     <div className="bg-surface">
-      <Container className="pt-4 pb-5 lg:pt-4 lg:pb-6">
-        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_25.5rem] lg:gap-8">
-          <div>
+      {/* On desktop the two columns fill the screen under the header, so the footer starts below the fold. */}
+      <Container className="flex flex-col pt-4 pb-5 lg:min-h-[calc(100svh-4.5rem)] lg:py-4">
+        <div className="grid flex-1 gap-6 lg:grid-cols-[minmax(0,1fr)_26rem] lg:gap-8">
+          <div className="flex min-w-0 flex-col">
             <h1 className="font-display text-accent-800 text-[2rem] leading-tight font-medium tracking-tight sm:text-4xl">
               {page.title}
             </h1>
             <p className="text-ink-muted mt-1.5 max-w-xl text-base">{page.intro}</p>
 
-            <div className="shadow-float mt-4 bg-white p-4 sm:p-6">
+            <div className="shadow-float mt-4 flex-1 bg-white p-4 sm:p-6">
               <RangeCalendar
                 value={{ checkIn: values.checkIn, checkOut: values.checkOut }}
                 onChange={setDates}
@@ -196,9 +195,9 @@ export function ReservationExperience({
             noValidate
             aria-busy={pending}
             aria-label={page.summary.title}
-            className="shadow-float overflow-hidden bg-white lg:sticky lg:top-[5.25rem] lg:max-h-[calc(100svh-6.25rem)] lg:overflow-y-auto"
+            className="shadow-float flex flex-col bg-white"
           >
-            <div className="bg-accent-800 on-dark px-5 py-3.5 text-white">
+            <div className="bg-accent-800 on-dark px-5 py-4 text-white [@media(max-height:820px)]:py-3">
               <div className="grid grid-cols-2 gap-3">
                 <StayDate label={page.summary.arrival} date={values.checkIn} />
                 <StayDate label={page.summary.departure} date={values.checkOut} align="right" />
@@ -234,143 +233,144 @@ export function ReservationExperience({
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-x-3 gap-y-2 px-5 py-3">
+            <div className="flex flex-1 flex-col gap-2.5 px-5 py-4">
               {formError ? (
                 <div
                   ref={alertRef}
                   tabIndex={-1}
                   role="alert"
-                  className="col-span-2 border border-[#b42318]/30 bg-[#fef3f2] px-4 py-2.5 text-[0.9375rem] font-medium text-[#912018]"
+                  className="border border-[#b42318]/30 bg-[#fef3f2] px-4 py-2.5 text-[0.9375rem] font-medium text-[#912018]"
                 >
                   {formError}
                 </div>
               ) : null}
+              <div className="grid flex-1 grid-cols-2 content-start gap-x-3 gap-y-3.5 lg:grid-rows-[repeat(4,auto)_minmax(0,1fr)_auto] [@media(max-height:820px)]:gap-y-2.5">
+                <Stepper
+                  id="res-adults"
+                  label={copy.fields.adults.label}
+                  noun="adulte"
+                  min={1}
+                  max={10}
+                  value={values.adults}
+                  onChange={(adults) => update({ adults })}
+                  error={errors.adults}
+                />
+                <Stepper
+                  id="res-children"
+                  label={copy.fields.children.label}
+                  noun="enfant"
+                  min={0}
+                  max={10}
+                  value={values.children}
+                  onChange={(children) => update({ children })}
+                  error={errors.children}
+                />
 
-              <Stepper
-                id="res-adults"
-                label={copy.fields.adults.label}
-                noun="adulte"
-                min={1}
-                max={10}
-                value={values.adults}
-                onChange={(adults) => update({ adults })}
-                error={errors.adults}
-              />
-              <Stepper
-                id="res-children"
-                label={copy.fields.children.label}
-                noun="enfant"
-                min={0}
-                max={10}
-                value={values.children}
-                onChange={(children) => update({ children })}
-                error={errors.children}
-              />
-
-              <Field
-                id="res-roomType"
-                label={copy.fields.roomType.label}
-                optional={copy.fields.roomType.optional}
-                error={errors.roomType}
-                className="col-span-2"
-              >
-                <select
+                <Field
                   id="res-roomType"
-                  className="field !min-h-11 !py-2"
-                  value={values.roomType}
-                  onChange={(e) => update({ roomType: e.target.value })}
-                  {...describe("roomType")}
+                  label={copy.fields.roomType.label}
+                  optional={copy.fields.roomType.optional}
+                  error={errors.roomType}
+                  className="col-span-2"
                 >
-                  <option value="">{copy.fields.roomType.any}</option>
-                  {rooms.map((r) => (
-                    <option key={r.slug} value={r.slug}>
-                      {r.name} · {formatDA(r.fromPrice)}
-                    </option>
-                  ))}
-                </select>
-              </Field>
+                  <select
+                    id="res-roomType"
+                    className="field !min-h-12 !py-2 [@media(max-height:820px)]:!min-h-11"
+                    value={values.roomType}
+                    onChange={(e) => update({ roomType: e.target.value })}
+                    {...describe("roomType")}
+                  >
+                    <option value="">{copy.fields.roomType.any}</option>
+                    {rooms.map((r) => (
+                      <option key={r.slug} value={r.slug}>
+                        {r.name} · {formatDA(r.fromPrice)}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
 
-              <Field id="res-fullName" label={copy.fields.fullName.label} error={errors.fullName}>
-                <input
-                  id="res-fullName"
-                  className="field !min-h-11 !py-2"
-                  autoComplete="name"
-                  placeholder={copy.fields.fullName.placeholder}
-                  value={values.fullName}
-                  onChange={(e) => update({ fullName: e.target.value })}
-                  {...describe("fullName")}
-                />
-              </Field>
-              <Field id="res-phone" label={copy.fields.phone.label} error={errors.phone}>
-                <input
-                  id="res-phone"
-                  type="tel"
-                  className="field !min-h-11 !py-2"
-                  autoComplete="tel"
-                  inputMode="tel"
-                  placeholder={copy.fields.phone.placeholder}
-                  value={values.phone}
-                  onChange={(e) => update({ phone: e.target.value })}
-                  {...describe("phone")}
-                />
-              </Field>
-              <Field
-                id="res-email"
-                label={copy.fields.email.label}
-                error={errors.email}
-                className="col-span-2"
-              >
-                <input
+                <Field id="res-fullName" label={copy.fields.fullName.label} error={errors.fullName}>
+                  <input
+                    id="res-fullName"
+                    className="field !min-h-12 !py-2 [@media(max-height:820px)]:!min-h-11"
+                    autoComplete="name"
+                    placeholder={copy.fields.fullName.placeholder}
+                    value={values.fullName}
+                    onChange={(e) => update({ fullName: e.target.value })}
+                    {...describe("fullName")}
+                  />
+                </Field>
+                <Field id="res-phone" label={copy.fields.phone.label} error={errors.phone}>
+                  <input
+                    id="res-phone"
+                    type="tel"
+                    className="field !min-h-12 !py-2 [@media(max-height:820px)]:!min-h-11"
+                    autoComplete="tel"
+                    inputMode="tel"
+                    placeholder={copy.fields.phone.placeholder}
+                    value={values.phone}
+                    onChange={(e) => update({ phone: e.target.value })}
+                    {...describe("phone")}
+                  />
+                </Field>
+                <Field
                   id="res-email"
-                  type="email"
-                  className="field !min-h-11 !py-2"
-                  autoComplete="email"
-                  inputMode="email"
-                  placeholder={copy.fields.email.placeholder}
-                  value={values.email}
-                  onChange={(e) => update({ email: e.target.value })}
-                  {...describe("email")}
-                />
-              </Field>
-              <Field
-                id="res-message"
-                label={copy.fields.message.label}
-                optional={copy.fields.message.optional}
-                error={errors.message}
-                className="col-span-2"
-              >
-                <textarea
+                  label={copy.fields.email.label}
+                  error={errors.email}
+                  className="col-span-2"
+                >
+                  <input
+                    id="res-email"
+                    type="email"
+                    className="field !min-h-12 !py-2 [@media(max-height:820px)]:!min-h-11"
+                    autoComplete="email"
+                    inputMode="email"
+                    placeholder={copy.fields.email.placeholder}
+                    value={values.email}
+                    onChange={(e) => update({ email: e.target.value })}
+                    {...describe("email")}
+                  />
+                </Field>
+                <Field
                   id="res-message"
-                  rows={2}
-                  className="field resize-none !py-2"
-                  placeholder={copy.fields.message.placeholder}
-                  value={values.message}
-                  onChange={(e) => update({ message: e.target.value })}
-                  {...describe("message")}
-                />
-              </Field>
+                  label={copy.fields.message.label}
+                  optional={copy.fields.message.optional}
+                  error={errors.message}
+                  className="col-span-2 flex min-h-0 flex-col"
+                >
+                  <textarea
+                    id="res-message"
+                    rows={2}
+                    className="field min-h-16 flex-1 resize-none !py-2"
+                    placeholder={copy.fields.message.placeholder}
+                    value={values.message}
+                    onChange={(e) => update({ message: e.target.value })}
+                    {...describe("message")}
+                  />
+                </Field>
 
-              {/* Honeypot: invisible to people, tempting to bots. */}
-              <div aria-hidden="true" className="absolute -left-[9999px] h-0 w-0 overflow-hidden">
-                <label htmlFor="res-website">Ne pas remplir</label>
-                <input
-                  ref={honeypot}
-                  id="res-website"
-                  name="website"
-                  type="text"
-                  tabIndex={-1}
-                  autoComplete="off"
-                />
+                {/* Honeypot: invisible to people, tempting to bots. */}
+                <div aria-hidden="true" className="absolute -left-[9999px] h-0 w-0 overflow-hidden">
+                  <label htmlFor="res-website">Ne pas remplir</label>
+                  <input
+                    ref={honeypot}
+                    id="res-website"
+                    name="website"
+                    type="text"
+                    tabIndex={-1}
+                    autoComplete="off"
+                  />
+                </div>
+
+                <Button
+                  type="submit"
+                  size="lg"
+                  disabled={pending}
+                  className="col-span-2 mt-1 hidden w-full lg:inline-flex"
+                >
+                  {pending ? copy.submitting : ctas.primary}
+                </Button>
               </div>
-
-              <Button
-                type="submit"
-                size="lg"
-                disabled={pending}
-                className="col-span-2 mt-1 hidden w-full lg:inline-flex"
-              >
-                {pending ? copy.submitting : ctas.primary}
-              </Button>
             </div>
           </form>
         </div>
@@ -412,7 +412,7 @@ function StayDate({
   return (
     <div className={align === "right" ? "text-right" : undefined}>
       <p className="text-primary-100 text-sm">{label}</p>
-      <p className="font-display text-2xl leading-tight font-medium">
+      <p className="font-display text-[1.75rem] leading-tight font-medium">
         {date ? formatShort(date) : <span className="text-primary-200">{page.summary.toPick}</span>}
       </p>
     </div>

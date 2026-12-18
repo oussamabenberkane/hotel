@@ -33,8 +33,8 @@ export const settingDefaults: { [K in SettingKey]: SettingValue<K> } = {
   "park.season": { open: "06-01", close: "09-30" }, // VERIFY
   "park.hours": { open: "10:00", close: "18:00" }, // VERIFY
   "daypass.prices": { ...site.prices.dayPasses },
-  "hotel.check_in_time": site.times.checkIn,
-  "hotel.check_out_time": site.times.checkOut,
+  "hotel.check_in_time": "14:00", // VERIFY
+  "hotel.check_out_time": "12:00", // VERIFY
 };
 
 export async function getSetting<K extends SettingKey>(

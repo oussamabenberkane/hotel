@@ -1,16 +1,14 @@
-import { site } from "@/content/site";
-
-/** "14:00" -> "14 h", "14:30" -> "14 h 30". */
-const hour = (t: string) => t.replace(/^(\d+):00$/, "$1 h").replace(":", " h ");
+import { formatHour, formatSeason, type HotelHours } from "@/lib/hours";
 
 /** FAQ entries. TODO: confirm every answer with the hotel. */
 export type FaqItem = { id: string; question: string; answer: string };
 
-export const faq: FaqItem[] = [
+/** Times and park hours come from the settings (Réglages), so the FAQ follows what the owner saves. */
+export const buildFaq = (hours: HotelHours): FaqItem[] => [
   {
     id: "checkin",
     question: "À quelle heure arriver et partir ?",
-    answer: `L’arrivée se fait à partir de ${hour(site.times.checkIn)} et le départ avant ${hour(site.times.checkOut)}. Si vous arrivez plus tôt ou partez plus tard, dites-le dans votre demande : nous ferons notre possible, et vous pouvez laisser vos bagages à la réception.`,
+    answer: `L’arrivée se fait à partir de ${formatHour(hours.checkIn)} et le départ avant ${formatHour(hours.checkOut)}. Si vous arrivez plus tôt ou partez plus tard, dites-le dans votre demande : nous ferons notre possible, et vous pouvez laisser vos bagages à la réception.`,
   },
   {
     id: "enfants",
@@ -22,7 +20,7 @@ export const faq: FaqItem[] = [
     id: "parc",
     question: "Le parc aquatique est-il inclus ?",
     answer:
-      "L’accès est inclus pour tous les hôtes pendant leur séjour. Les visiteurs extérieurs peuvent demander un billet adulte, enfant ou famille pour la journée : l’hôtel confirme, le paiement se fait à l’arrivée.",
+      `L’accès est inclus pour tous les hôtes pendant leur séjour. Le parc est ouvert ${formatSeason(hours.parkSeason)}, de ${formatHour(hours.parkHours.open)} à ${formatHour(hours.parkHours.close)}. Les visiteurs extérieurs peuvent demander un billet adulte, enfant ou famille pour la journée : l’hôtel confirme, le paiement se fait à l’arrivée.`,
   },
   {
     id: "annulation",

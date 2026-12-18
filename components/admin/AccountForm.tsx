@@ -1,14 +1,19 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useId, useState, useTransition } from "react";
-import { authClient } from "@/lib/auth-client";
+import { changePasswordAction } from "@/lib/actions/admin/account";
 import { MIN_PASSWORD_LENGTH } from "@/lib/domain/password-rules";
 import { useToast } from "./Toast";
 import { AField, InlineError } from "./ui";
 
-/** Change your own password. Other sessions are signed out. */
-export function AccountForm() {
+/**
+ * Change your own password. Other sessions are signed out. With `forced` (temporary password) the
+ * form is the only thing the account can reach: once saved, the user continues to /admin.
+ */
+export function AccountForm({ forced = false }: { forced?: boolean }) {
   const toast = useToast();
+  const router = useRouter();
   const uid = useId();
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
@@ -28,22 +33,22 @@ export function AccountForm() {
         if (!current || next.length < MIN_PASSWORD_LENGTH || next !== confirm) return;
         setError(null);
         start(async () => {
-          const { error: failure } = await authClient.changePassword({
+          const result = await changePasswordAction({
             currentPassword: current,
             newPassword: next,
-            revokeOtherSessions: true,
           });
-          if (failure) {
-            setError(
-              failure.status === 400 || failure.status === 401
-                ? "Le mot de passe actuel est incorrect."
-                : "Le mot de passe n’a pas pu être changé. Réessayez.",
-            );
+          if (!result.ok) {
+            setError(result.message);
             return;
           }
           setCurrent("");
           setNext("");
           setConfirm("");
+          if (forced) {
+            router.replace("/admin");
+            router.refresh();
+            return;
+          }
           toast.success("Mot de passe changé.");
         });
       }}

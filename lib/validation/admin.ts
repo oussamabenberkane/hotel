@@ -41,7 +41,12 @@ export const createStaffReservationSchema = z
     status: z.enum(["pending", "confirmed", "checked_in"]),
     fullName: z.string().trim().min(2).max(120),
     /** Optional for staff-created reservations: stored as "" and notify() skips the guest. */
-    email: z.union([z.literal(""), z.string().trim().max(254).email()]).default(""),
+    email: z
+      .string()
+      .trim()
+      .max(254)
+      .pipe(z.union([z.literal(""), z.email()]))
+      .default(""),
     phone: z
       .string()
       .trim()

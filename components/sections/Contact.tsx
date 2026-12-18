@@ -1,4 +1,5 @@
 import { site } from "@/content/site";
+import { hoursRows, type HotelHours } from "@/lib/hours";
 import { Button } from "@/components/ui/Button";
 import { Container } from "@/components/ui/Container";
 import { ClockIcon, MailIcon, PhoneIcon, PinIcon } from "@/components/ui/icons";
@@ -22,7 +23,7 @@ const osmEmbedUrl = `https://www.openstreetmap.org/export/embed.html?${new URLSe
   marker: `${contact.latitude},${contact.longitude}`,
 })}`;
 
-export function Contact() {
+export function Contact({ hours }: { hours: HotelHours }) {
   return (
     <section id="contact" aria-labelledby="contact-title" className="section-y">
       <Container>
@@ -65,7 +66,7 @@ export function Contact() {
                 Horaires
               </h3>
               <dl className="mt-3 divide-y divide-white/15 border-y border-white/15">
-                {site.hours.map((row) => (
+                {hoursRows(hours).map((row) => (
                   <div key={row.label} className="flex justify-between gap-4 py-2.5">
                     <dt className="text-mist">{row.label}</dt>
                     <dd className="text-right font-medium">{row.value}</dd>

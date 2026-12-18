@@ -2,7 +2,7 @@ import { park } from "@/content/park";
 import { site } from "@/content/site";
 
 /** schema.org Hotel markup for the landing page. */
-export function hotelJsonLd(roomTypeCount: number) {
+export function hotelJsonLd(roomTypeCount: number, times: { checkIn: string; checkOut: string }) {
   const { contact } = site;
   const sameAs = site.social.map((s) => s.href).filter(Boolean);
   return {
@@ -15,8 +15,8 @@ export function hotelJsonLd(roomTypeCount: number) {
     telephone: contact.phone,
     email: contact.email,
     inLanguage: "fr-FR",
-    checkinTime: site.times.checkIn,
-    checkoutTime: site.times.checkOut,
+    checkinTime: times.checkIn,
+    checkoutTime: times.checkOut,
     petsAllowed: false,
     address: {
       "@type": "PostalAddress",

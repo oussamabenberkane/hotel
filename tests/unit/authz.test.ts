@@ -11,6 +11,7 @@ import {
   PERMISSIONS,
   requirePermission,
   requireRole,
+  requireSignedIn,
   type Permission,
 } from "@/lib/authz";
 
@@ -109,4 +110,38 @@ describe("requirePermission", () => {
       });
     }
   }
+});
+
+describe("temporary password (mustChangePassword)", () => {
+  const temp = (role: UserRole) => ({ ...user(role), mustChangePassword: true });
+
+  it("requireRole refuses a user who must change their password, for every role and permission", async () => {
+    for (const role of ["owner", "receptionist"] as const) {
+      session.current = temp(role);
+      await expect(requireRole("owner", "receptionist")).rejects.toMatchObject({
+        code: "PASSWORD_CHANGE_REQUIRED",
+      });
+      for (const permission of Object.keys(PERMISSIONS) as Permission[]) {
+        await expect(requirePermission(permission)).rejects.toMatchObject({
+          code: expect.stringMatching(/PASSWORD_CHANGE_REQUIRED|FORBIDDEN/),
+        });
+      }
+    }
+    session.current = temp("owner");
+    await expect(requirePermission("settings.edit")).rejects.toMatchObject({
+      code: "PASSWORD_CHANGE_REQUIRED",
+    });
+  });
+
+  it("requireSignedIn (password change, sign-out) lets them through, but not a visitor", async () => {
+    session.current = temp("receptionist");
+    await expect(requireSignedIn()).resolves.toMatchObject({ mustChangePassword: true });
+    session.current = null;
+    await expect(requireSignedIn()).rejects.toMatchObject({ code: "UNAUTHENTICATED" });
+  });
+
+  it("a normal session (flag false or absent) is unaffected", async () => {
+    session.current = { ...user("owner"), mustChangePassword: false };
+    await expect(requireRole("owner")).resolves.toMatchObject({ role: "owner" });
+  });
 });

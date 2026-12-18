@@ -7,9 +7,15 @@ import { getSessionUser, type SessionUser } from "@/lib/session";
  * requirePermission()) first. proxy.ts only redirects and is a convenience.
  */
 export class AuthzError extends Error {
-  readonly code: "UNAUTHENTICATED" | "FORBIDDEN";
-  constructor(code: "UNAUTHENTICATED" | "FORBIDDEN") {
-    super(code === "UNAUTHENTICATED" ? "Connexion requise." : "Accès refusé.");
+  readonly code: "UNAUTHENTICATED" | "FORBIDDEN" | "PASSWORD_CHANGE_REQUIRED";
+  constructor(code: "UNAUTHENTICATED" | "FORBIDDEN" | "PASSWORD_CHANGE_REQUIRED") {
+    super(
+      code === "UNAUTHENTICATED"
+        ? "Connexion requise."
+        : code === "PASSWORD_CHANGE_REQUIRED"
+          ? "Changez d’abord votre mot de passe temporaire."
+          : "Accès refusé.",
+    );
     this.name = "AuthzError";
     this.code = code;
   }
@@ -28,9 +34,38 @@ export function authorize<U extends { role: UserRole }>(
   return user;
 }
 
-/** Throws AuthzError unless a signed-in, active user has one of `roles`. Returns that user. */
+/**
+ * Throws AuthzError unless a signed-in, active user has one of `roles`. Returns that user.
+ * A user still on a temporary password is refused (PASSWORD_CHANGE_REQUIRED): every server action
+ * and page goes through here, so nothing in /admin works until the password has been changed.
+ * Only requireSignedIn() (the password change itself, sign-out) lets such a user through.
+ */
 export async function requireRole(...roles: UserRole[]): Promise<SessionUser> {
-  return authorize(await getSessionUser(), roles);
+  const user = authorize(await getSessionUser(), roles);
+  if (user.mustChangePassword) throw new AuthzError("PASSWORD_CHANGE_REQUIRED");
+  return user;
+}
+
+/** A signed-in staff member, even one who must still change a temporary password. */
+export async function requireSignedIn(): Promise<SessionUser> {
+  return authorize(await getSessionUser(), ["owner", "receptionist"]);
+}
+
+/** For pages: like requireRole("owner", "receptionist"), redirecting instead of throwing. */
+export async function requireStaffPage(): Promise<SessionUser> {
+  const { redirect } = await import("next/navigation");
+  try {
+    return await requireRole("owner", "receptionist");
+  } catch (error) {
+    if (error instanceof AuthzError) redirect(redirectFor(error));
+    throw error;
+  }
+}
+
+function redirectFor(error: AuthzError): string {
+  if (error.code === "UNAUTHENTICATED") return "/admin/login";
+  if (error.code === "PASSWORD_CHANGE_REQUIRED") return "/admin/mot-de-passe";
+  return "/admin/acces-refuse";
 }
 
 export async function requirePermission(permission: Permission): Promise<SessionUser> {
@@ -47,9 +82,7 @@ export async function requirePagePermission(permission: Permission): Promise<Ses
   try {
     return await requirePermission(permission);
   } catch (error) {
-    if (error instanceof AuthzError) {
-      redirect(error.code === "UNAUTHENTICATED" ? "/admin/login" : "/admin/acces-refuse");
-    }
+    if (error instanceof AuthzError) redirect(redirectFor(error));
     throw error;
   }
 }

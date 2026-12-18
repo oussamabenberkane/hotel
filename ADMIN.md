@@ -35,15 +35,32 @@ Irreversible changes (decline, cancel, no-show, early check-out, deactivating an
 1. First owner (once per database): `SEED_OWNER_EMAIL=... SEED_OWNER_PASSWORD=... npm run db:seed` (password: 12 characters or more).
    Remove both variables afterwards.
 2. Sign in at `/admin/login` as the owner, open **Équipe**, fill in name and e-mail, **Créer le compte**.
-3. A temporary password is shown **once**. Pass it on to the receptionist; they can change it in **Mon compte**.
-   Lost it? **Nouveau mot de passe** on their row generates another one (their open sessions are closed).
+3. A temporary password is shown **once**. Pass it on to the receptionist. At first sign-in they are sent to
+   `/admin/mot-de-passe` and cannot reach anything else until they choose their own password (enforced server-side
+   in `requireRole`, not only in the UI). Lost it? **Nouveau mot de passe** on their row generates another one
+   (open sessions are closed, a change is required again).
+
+## Owner locked out: `npm run owner:reset`
+
+`npm run owner:reset -- owner@example.com` sets a generated temporary password, prints it once, forces a change at
+the next sign-in and signs the owner out everywhere. It uses `DATABASE_URL_UNPOOLED` (else `DATABASE_URL`) from the
+environment, so to reset production, run it with the production variables (for example after `vercel env pull`).
+It refuses accounts that are not owners.
+
+## Migrations on deploy
+
+`npm run build` first runs `scripts/migrate-on-deploy.mjs`: on **production** builds only (`VERCEL_ENV=production`)
+it applies the pending files of `drizzle/` through `DATABASE_URL_UNPOOLED` and fails the build on any error.
+Preview and local builds skip it. Re-running is safe (Drizzle tracks applied migrations; an advisory lock serialises
+concurrent builds). To disable: set `SKIP_MIGRATIONS=1` on the Production environment in Vercel and redeploy.
 
 ## Settings and prices
 
 Changes to settings, day-pass prices and room prices write a row in `settings_audit` (old value, new value, who, when);
 the last 15 are listed on **Réglages et tarifs**. The public landing reads room and day-pass prices from the database
-(cached up to 5 minutes, refreshed as soon as the owner saves). Opening hours and check-in/out times shown in
-`content/` are still static text.
+(cached up to 5 minutes, refreshed as soon as the owner saves). Check-in/out times, park hours and season on the
+landing, in the FAQ and in the structured data come from the same settings; only the reception hours stay in
+`content/site.ts`.
 
 ## Local data and tests
 

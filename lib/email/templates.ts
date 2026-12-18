@@ -2,6 +2,7 @@ import { formatDay as formatDate } from "@/lib/dates";
 import { formatDA } from "@/lib/format";
 import { site } from "@/content/site";
 import type { DayPassRequest, Reservation } from "@/lib/db/schema";
+import { hasEmail } from "@/lib/domain/email";
 import type { NotifyEvent } from "@/lib/notify";
 
 export type EmailMessage = { to: string; subject: string; text: string; html: string };
@@ -82,6 +83,12 @@ export function buildMessages(event: NotifyEvent, config: EmailConfig): EmailMes
   const out: EmailMessage[] = [];
   const push = (to: string, subject: string, parts: { text: string; html: string }) =>
     out.push({ to, subject, ...parts });
+  // A guest without an e-mail (phone / walk-in reservation) gets no message at all.
+  const pushGuest = (to: string, subject: string, parts: { text: string; html: string }) => {
+    if (hasEmail(to)) push(to.trim(), subject, parts);
+  };
+  const contactLine = (phone: string, email: string) =>
+    [phone, email].filter((v) => hasEmail(v)).join(", ");
 
   if (event.type.startsWith("reservation.")) {
     const r = (event as Extract<NotifyEvent, { reservation: Reservation }>).reservation;
@@ -94,14 +101,14 @@ export function buildMessages(event: NotifyEvent, config: EmailConfig): EmailMes
           `Nouvelle demande de réservation ${r.reference}`,
           layout(
             "Nouvelle demande de réservation",
-            `${name} (${r.phone}, ${r.email}) demande une réservation.`,
+            `${name} (${contactLine(r.phone, r.email)}) demande une réservation.`,
             [...rows, ...(r.message ? ([["Message", r.message]] as Row[]) : [])],
             "À confirmer ou refuser depuis l’espace réception.",
             admin,
           ),
         );
         if (r.source === "web") {
-          push(
+          pushGuest(
             r.email,
             `Demande reçue ${r.reference}`,
             layout(
@@ -114,7 +121,7 @@ export function buildMessages(event: NotifyEvent, config: EmailConfig): EmailMes
         }
         break;
       case "reservation.confirmed":
-        push(
+        pushGuest(
           r.email,
           `Réservation confirmée ${r.reference}`,
           layout(
@@ -131,7 +138,7 @@ export function buildMessages(event: NotifyEvent, config: EmailConfig): EmailMes
         );
         break;
       case "reservation.declined":
-        push(
+        pushGuest(
           r.email,
           `Demande non retenue ${r.reference}`,
           layout(
@@ -143,7 +150,7 @@ export function buildMessages(event: NotifyEvent, config: EmailConfig): EmailMes
         );
         break;
       case "reservation.cancelled":
-        push(
+        pushGuest(
           r.email,
           `Réservation annulée ${r.reference}`,
           layout(
@@ -165,13 +172,13 @@ export function buildMessages(event: NotifyEvent, config: EmailConfig): EmailMes
           `Nouvelle demande de billets ${d.reference}`,
           layout(
             "Nouvelle demande de billets journée",
-            `${d.fullName} (${d.phone}, ${d.email}) demande des billets.`,
+            `${d.fullName} (${contactLine(d.phone, d.email)}) demande des billets.`,
             [...rows, ...(d.message ? ([["Message", d.message]] as Row[]) : [])],
             "À confirmer ou refuser depuis l’espace réception.",
             admin,
           ),
         );
-        push(
+        pushGuest(
           d.email,
           `Demande de billets reçue ${d.reference}`,
           layout(
@@ -183,7 +190,7 @@ export function buildMessages(event: NotifyEvent, config: EmailConfig): EmailMes
         );
         break;
       case "day_pass.confirmed":
-        push(
+        pushGuest(
           d.email,
           `Billets confirmés ${d.reference}`,
           layout(
@@ -195,7 +202,7 @@ export function buildMessages(event: NotifyEvent, config: EmailConfig): EmailMes
         );
         break;
       case "day_pass.declined":
-        push(
+        pushGuest(
           d.email,
           `Demande de billets non retenue ${d.reference}`,
           layout(

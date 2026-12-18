@@ -6,17 +6,27 @@ import { roomTypes } from "@/lib/db/schema";
 import type { ParkSeason } from "@/lib/domain/park";
 import type { DayPassPrices } from "@/lib/domain/pricing";
 import { getSettings, settingDefaults } from "@/lib/domain/settings";
+import { hoursFromSettings, type HotelHours } from "@/lib/hours";
 import { CATALOG_TAG } from "./tags";
 
 export type Catalog = {
   rooms: Room[];
   dayPassPrices: DayPassPrices;
   parkSeason: ParkSeason;
+  /** Check-in/out, park hours and season, from hotel_settings. */
+  hours: HotelHours;
   /** True when the database could not be read and the built-in content is shown instead. */
   degraded: boolean;
 };
 
 const DB_TIMEOUT_MS = 4000;
+const HOURS_KEYS = [
+  "daypass.prices",
+  "park.season",
+  "park.hours",
+  "hotel.check_in_time",
+  "hotel.check_out_time",
+] as const;
 const imageBySlug = new Map(fallbackRooms.map((room) => [room.slug, room.image]));
 
 async function queryCatalog(): Promise<Omit<Catalog, "degraded">> {
@@ -27,7 +37,7 @@ async function queryCatalog(): Promise<Omit<Catalog, "degraded">> {
       .from(roomTypes)
       .where(eq(roomTypes.isActive, true))
       .orderBy(asc(roomTypes.sortOrder), asc(roomTypes.name)),
-    getSettings(db, ["daypass.prices", "park.season"]),
+    getSettings(db, HOURS_KEYS),
   ]);
   if (types.length === 0) throw new Error("room_types is empty (run npm run db:seed)");
   return {
@@ -43,10 +53,12 @@ async function queryCatalog(): Promise<Omit<Catalog, "degraded">> {
     })),
     dayPassPrices: settings["daypass.prices"],
     parkSeason: settings["park.season"],
+    hours: hoursFromSettings(settings),
   };
 }
 
-// Revalidated every 5 minutes and by tag when an owner changes rooms, prices or settings.
+// Revalidated every 5 minutes and by tag when an owner changes rooms, prices or any setting
+// (hours included: updateSettingAction revalidates CATALOG_TAG for every key).
 const cachedCatalog = unstable_cache(queryCatalog, ["catalog"], {
   revalidate: 300,
   tags: [CATALOG_TAG],
@@ -68,6 +80,7 @@ export async function getCatalog(): Promise<Catalog> {
       rooms: fallbackRooms,
       dayPassPrices: { ...settingDefaults["daypass.prices"] },
       parkSeason: { ...settingDefaults["park.season"] },
+      hours: hoursFromSettings(settingDefaults),
       degraded: true,
     };
   }

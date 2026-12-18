@@ -23,6 +23,7 @@ import {
   formatDayMonth,
   formatLong,
   formatMonth,
+  formatShort,
   parseISO,
   startOfMonth,
   toISO,
@@ -53,6 +54,8 @@ type DayInfo = {
   status: string;
   notice: string;
 };
+
+const QUICK_NIGHTS = [1, 2, 3, 5, 7] as const;
 
 const OPEN: DayInfo = { disabled: false, state: "open", status: copy.status.available, notice: "" };
 
@@ -94,6 +97,8 @@ export function RangeCalendar({
   const [hover, setHover] = useState("");
   const [notice, setNotice] = useState("");
   const [tide, setTide] = useState(false);
+  const [ripple, setRipple] = useState("");
+  const [slide, setSlide] = useState<"" | "next" | "prev">("");
 
   const maxView = columns === 2 ? addMonths(maxMonth, -1) : maxMonth;
   const view = viewMonth < minMonth ? minMonth : viewMonth > maxView ? maxView : viewMonth;
@@ -102,6 +107,13 @@ export function RangeCalendar({
   const tabDate = focusDate >= view && focusDate < visibleEnd ? focusDate : view;
 
   const selectingEnd = checkIn !== "" && checkOut === "";
+
+  /** Rows needed by the months on screen, so short months do not leave an empty row. */
+  const weeks = Math.max(
+    ...months
+      .slice(0, columns)
+      .map((month) => Math.ceil((weekdayIndex(month) + daysInMonth(month)) / 7)),
+  );
 
   /** What a visitor can do with a date, and how to say so. */
   function info(date: string): DayInfo {
@@ -170,6 +182,13 @@ export function RangeCalendar({
     return isBlocked ? blockedInfo : OPEN;
   }
 
+  /** Finish a stay and let the tide roll across it. */
+  function commit(from: string, to: string) {
+    onChange({ checkIn: from, checkOut: to });
+    setTide(true);
+    window.setTimeout(() => setTide(false), 1200);
+  }
+
   function select(date: string) {
     const day = info(date);
     setFocusDate(date);
@@ -179,6 +198,8 @@ export function RangeCalendar({
     }
     setNotice("");
     setTide(false);
+    setRipple(date);
+    window.setTimeout(() => setRipple(""), 650);
 
     if (checkIn && checkOut) {
       if (date === checkIn) onChange({ checkIn: "", checkOut: "" });
@@ -187,18 +208,17 @@ export function RangeCalendar({
     } else if (checkIn) {
       if (date === checkIn) onChange({ checkIn: "", checkOut: "" });
       else if (date < checkIn) onChange({ checkIn: date, checkOut: "" });
-      else {
-        onChange({ checkIn, checkOut: date });
-        setTide(true);
-        window.setTimeout(() => setTide(false), 1200);
-      }
+      else commit(checkIn, date);
     } else {
       onChange({ checkIn: date, checkOut: "" });
     }
   }
 
   function showMonth(first: string) {
-    setViewMonth(first < minMonth ? minMonth : first > maxView ? maxView : first);
+    const next = first < minMonth ? minMonth : first > maxView ? maxView : first;
+    if (next === view) return;
+    setSlide(next > view ? "next" : "prev");
+    setViewMonth(next);
   }
 
   function moveFocus(target: string) {
@@ -245,6 +265,30 @@ export function RangeCalendar({
   const rangeEnd = checkOut || previewEnd;
   const nights = checkIn && checkOut ? nightsBetween(checkIn, checkOut) : 0;
 
+  /** Nights that can be chosen in one tap once an arrival is set. */
+  const quickNights = checkIn
+    ? QUICK_NIGHTS.map((n) => {
+        const end = addDays(checkIn, n);
+        const ok = end <= maxDate && !firstBlockedNight(checkIn, end, blocked);
+        return { n, end, ok };
+      })
+    : [];
+
+  const weekend = useMemo(() => {
+    const friday = addDays(today, (4 - weekdayIndex(today) + 7) % 7);
+    const sunday = addDays(friday, 2);
+    const ok = sunday <= maxDate && !firstBlockedNight(friday, sunday, blocked);
+    return ok ? { friday, sunday } : null;
+  }, [today, maxDate, blocked]);
+
+  function pickWeekend() {
+    if (!weekend) return;
+    setNotice("");
+    setFocusDate(weekend.friday);
+    showMonth(startOfMonth(weekend.friday));
+    commit(weekend.friday, weekend.sunday);
+  }
+
   const hint = useMemo(() => {
     if (!checkIn) return copy.hints.pickArrival;
     if (!checkOut) return copy.hints.pickDeparture(formatLong(checkIn));
@@ -258,7 +302,8 @@ export function RangeCalendar({
   return (
     <div
       ref={rootRef}
-      className="relative"
+      className="cal-root relative flex h-full flex-col"
+      style={{ "--cal-weeks": weeks } as React.CSSProperties}
       onMouseLeave={() => setHover("")}
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) setHover("");
@@ -270,26 +315,31 @@ export function RangeCalendar({
           aria-label={copy.prevMonth}
           aria-disabled={view <= minMonth}
           onClick={() => view > minMonth && showMonth(addMonths(view, -1))}
-          className="text-accent-800 bg-primary-50 hover:bg-primary-100 aria-disabled:hover:bg-primary-50 absolute top-0 left-0 z-10 grid size-11 cursor-pointer place-items-center transition-colors duration-200 aria-disabled:cursor-not-allowed aria-disabled:opacity-35"
+          className="cal-nav group text-accent-800 bg-primary-50 hover:bg-primary-100 aria-disabled:hover:bg-primary-50 absolute top-0 left-0 z-10 grid size-11 cursor-pointer place-items-center transition-colors duration-200 aria-disabled:cursor-not-allowed aria-disabled:opacity-35"
         >
-          <ChevronLeftIcon className="size-5" />
+          <ChevronLeftIcon className="size-5 transition-transform duration-200 group-hover:-translate-x-0.5 group-aria-disabled:translate-x-0" />
         </button>
         <button
           type="button"
           aria-label={copy.nextMonth}
           aria-disabled={view >= maxView}
           onClick={() => view < maxView && showMonth(addMonths(view, 1))}
-          className="text-accent-800 bg-primary-50 hover:bg-primary-100 aria-disabled:hover:bg-primary-50 absolute top-0 right-0 z-10 grid size-11 cursor-pointer place-items-center transition-colors duration-200 aria-disabled:cursor-not-allowed aria-disabled:opacity-35"
+          className="cal-nav group text-accent-800 bg-primary-50 hover:bg-primary-100 aria-disabled:hover:bg-primary-50 absolute top-0 right-0 z-10 grid size-11 cursor-pointer place-items-center transition-colors duration-200 aria-disabled:cursor-not-allowed aria-disabled:opacity-35"
         >
-          <ChevronRightIcon className="size-5" />
+          <ChevronRightIcon className="size-5 transition-transform duration-200 group-hover:translate-x-0.5 group-aria-disabled:translate-x-0" />
         </button>
 
-        <div className="grid min-w-0 gap-x-10 lg:grid-cols-2">
+        <div
+          key={view}
+          className="cal-slide grid min-w-0 gap-x-10 lg:grid-cols-2"
+          data-dir={slide || undefined}
+        >
           {months.map((month, index) => (
             <Month
               key={month}
               month={month}
               hiddenBelowLg={index === 1}
+              weeks={weeks}
               today={today}
               tabDate={tabDate}
               checkIn={checkIn}
@@ -297,6 +347,7 @@ export function RangeCalendar({
               rangeEnd={rangeEnd}
               preview={!checkOut && previewEnd !== ""}
               tide={tide}
+              ripple={ripple}
               info={info}
               onSelect={select}
               onKeyDown={onKeyDown}
@@ -314,25 +365,61 @@ export function RangeCalendar({
         </div>
       </div>
 
-      <div className="mt-3 min-h-[3.25rem]">
-        <p aria-live="polite" className="text-accent-800 text-[0.9375rem] leading-snug">
-          {notice ? <span className="font-semibold text-[#912018]">{notice}</span> : hint}
-        </p>
-        {error ? (
-          <p
-            id="res-calendar-error"
-            role="alert"
-            className="mt-1 text-sm font-medium text-[#b42318]"
-          >
-            {error}
+      <div className="pt-3">
+        <div className="min-h-[3.75rem]">
+          <p aria-live="polite" className="font-display text-accent-800 text-xl leading-snug">
+            <span
+              key={notice || hint}
+              className={`cal-hint block ${notice ? "font-semibold text-[#912018]" : ""}`}
+            >
+              {notice || hint}
+            </span>
           </p>
-        ) : null}
-        {degraded ? (
-          <p className="bg-sand-100 text-ink mt-1 px-3 py-2 text-sm">{copy.degraded}</p>
-        ) : null}
+          {error ? (
+            <p
+              id="res-calendar-error"
+              role="alert"
+              className="mt-1 text-sm font-medium text-[#b42318]"
+            >
+              {error}
+            </p>
+          ) : null}
+          {degraded ? (
+            <p className="bg-sand-100 text-ink mt-1 px-3 py-2 text-sm">{copy.degraded}</p>
+          ) : null}
+        </div>
+
+        <div role="group" aria-label={copy.quick.label} className="mt-2 flex flex-wrap gap-2">
+          {checkIn ? (
+            quickNights.map(({ n, end, ok }) => (
+              <button
+                key={n}
+                type="button"
+                disabled={!ok}
+                aria-pressed={checkOut === end}
+                onClick={() => commit(checkIn, end)}
+                className="cal-chip"
+              >
+                {reservationPage.nights(n)}
+              </button>
+            ))
+          ) : weekend ? (
+            <button
+              type="button"
+              onClick={pickWeekend}
+              aria-label={`${copy.quick.weekend}, du ${formatDayMonth(weekend.friday)} au ${formatDayMonth(weekend.sunday)}`}
+              className="cal-chip"
+            >
+              {copy.quick.weekend}
+              <span className="text-ink-muted ml-1.5 font-normal">
+                {formatShort(weekend.friday)} – {formatShort(weekend.sunday)}
+              </span>
+            </button>
+          ) : null}
+        </div>
       </div>
 
-      <ul className="text-ink-muted mt-2 flex flex-wrap items-center gap-x-5 gap-y-1 text-sm">
+      <ul className="text-ink-muted mt-auto flex flex-wrap items-center gap-x-5 gap-y-1 pt-3 text-sm">
         <li className="flex items-center gap-2">
           <span aria-hidden="true" className="border-sand-300 size-4 border bg-white" />
           {copy.legend.available}
@@ -361,6 +448,7 @@ export function RangeCalendar({
 type MonthProps = {
   month: string;
   hiddenBelowLg: boolean;
+  weeks: number;
   today: string;
   tabDate: string;
   checkIn: string;
@@ -368,6 +456,7 @@ type MonthProps = {
   rangeEnd: string;
   preview: boolean;
   tide: boolean;
+  ripple: string;
   info: (date: string) => DayInfo;
   onSelect: (date: string) => void;
   onKeyDown: (event: KeyboardEvent<HTMLButtonElement>, date: string) => void;
@@ -378,6 +467,7 @@ type MonthProps = {
 function Month({
   month,
   hiddenBelowLg,
+  weeks,
   today,
   tabDate,
   checkIn,
@@ -385,6 +475,7 @@ function Month({
   rangeEnd,
   preview,
   tide,
+  ripple,
   info,
   onSelect,
   onKeyDown,
@@ -394,7 +485,7 @@ function Month({
   const lead = weekdayIndex(month);
   const total = daysInMonth(month);
   const titleId = `cal-${month}`;
-  const weeks = Array.from({ length: 6 }, (_, week) =>
+  const rows = Array.from({ length: weeks }, (_, week) =>
     Array.from({ length: 7 }, (_, col) => week * 7 + col - lead + 1),
   );
 
@@ -423,7 +514,7 @@ function Month({
           </tr>
         </thead>
         <tbody>
-          {weeks.map((week, row) => (
+          {rows.map((week, row) => (
             <tr key={row} role="row">
               {week.map((day, col) => {
                 if (day < 1 || day > total) {
@@ -487,6 +578,7 @@ function Month({
                       data-state={detail.state === "open" ? undefined : detail.state}
                       data-edge={chosen ? "chosen" : isEnd ? "preview" : undefined}
                       data-today={date === today ? "" : undefined}
+                      data-ripple={ripple === date ? "" : undefined}
                       tabIndex={date === tabDate ? 0 : -1}
                       aria-disabled={detail.disabled}
                       aria-label={`${formatLong(date)}, ${status}`}
@@ -497,6 +589,11 @@ function Month({
                       onFocus={() => onFocusDate(date)}
                     >
                       {day}
+                      {isEnd && checkIn ? (
+                        <span aria-hidden="true" className="cal-tip">
+                          {reservationPage.nights(nightsBetween(checkIn, date))}
+                        </span>
+                      ) : null}
                     </button>
                   </td>
                 );

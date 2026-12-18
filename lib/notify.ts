@@ -1,6 +1,7 @@
 import { getDb } from "@/lib/db";
 import { reservationEvents, type DayPassRequest, type Reservation } from "@/lib/db/schema";
 import { site } from "@/content/site";
+import { hasEmail } from "@/lib/domain/email";
 import { buildMessages } from "@/lib/email/templates";
 import { sendEmail } from "@/lib/email/send";
 
@@ -42,11 +43,13 @@ export const notify: Notifier = async (event) => {
     hotelEmail: process.env.NOTIFY_EMAIL?.trim() || site.contact.email,
     baseUrl: site.url,
   });
-  // Staff-created reservations may have no e-mail: skip those messages and say so.
-  const deliverable = messages.filter((m) => m.to.trim() !== "");
-  if (deliverable.length < messages.length) {
+  // Staff-created reservations may have no e-mail: no guest message is built for them (see
+  // buildMessages); the filter below is a second guard so "" can never reach Resend.
+  const guestEmail = "reservation" in event ? event.reservation.email : event.dayPass.email;
+  if (!hasEmail(guestEmail)) {
     console.info(`[notify] ${event.type} ${reference}: guest has no e-mail, message skipped`);
   }
+  const deliverable = messages.filter((m) => hasEmail(m.to));
   if (deliverable.length === 0) return;
   const results = await Promise.allSettled(deliverable.map((m) => sendEmail(m, apiKey, from)));
   const failed = results.filter((r) => r.status === "rejected");

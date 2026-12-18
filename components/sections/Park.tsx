@@ -1,7 +1,8 @@
 import { park } from "@/content/park";
 import { parkShowcase } from "@/content/landing";
 import type { DayPassPrices } from "@/lib/domain/pricing";
-import { ctas, site } from "@/content/site";
+import { ctas } from "@/content/site";
+import { formatParkHours, formatSeason, type HotelHours } from "@/lib/hours";
 import { Button } from "@/components/ui/Button";
 import { Caustics } from "@/components/ui/Caustics";
 import { Container } from "@/components/ui/Container";
@@ -22,13 +23,11 @@ const WATER_BOTTOM = "#0a4f59";
  * moving waterlines. Photos on the left, what is included and the ticket
  * prices on the right, and four facts under the title.
  */
-export function Park({ prices }: { prices: DayPassPrices }) {
-  const hours = site.hours.find((row) => row.label === "Parc aquatique");
-  const [hoursValue, hoursNote] = (hours?.value ?? "").split(", ");
+export function Park({ prices, hours }: { prices: DayPassPrices; hours: HotelHours }) {
   const cheapest = Math.min(prices.adult, prices.child);
 
   const facts = [
-    { value: hoursValue, label: hoursNote ? `ouvert ${hoursNote}` : "horaires du parc" },
+    { value: formatParkHours(hours.parkHours), label: `ouvert ${formatSeason(hours.parkSeason)}` },
     { value: String(park.activities.length), label: parkShowcase.facts.attractions },
     { value: parkShowcase.facts.guestsValue, label: parkShowcase.facts.guests },
     {

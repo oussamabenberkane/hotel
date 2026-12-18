@@ -33,6 +33,15 @@ export const bookingSection = {
     recap: "Récapitulatif",
     reference: "Référence",
     newRequest: "Faire une autre demande",
+    home: "Retour à l’accueil",
+    next: {
+      title: "La suite",
+      steps: [
+        "L’hôtel étudie votre demande.",
+        "Il vous répond avec la disponibilité et le tarif.",
+        "Vous réglez à l’arrivée. Aucun paiement en ligne.",
+      ],
+    },
     labels: {
       name: "Nom",
       email: "E-mail",
@@ -72,6 +81,7 @@ export const reservationPage = {
       unavailable: "Indisponible",
       stay: "Votre séjour",
     },
+    quick: { label: "Durée du séjour", weekend: "Ce week-end" },
     help: "Flèches : changer de jour. Pages précédente et suivante : changer de mois. Entrée : choisir.",
     hints: {
       pickArrival: "Choisissez votre date d’arrivée.",

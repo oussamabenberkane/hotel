@@ -23,21 +23,21 @@ export default async function HomePage() {
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify(hotelJsonLd(catalog.rooms.length)).replace(/</g, "\\u003c"),
+          __html: JSON.stringify(hotelJsonLd(catalog.rooms.length, catalog.hours)).replace(/</g, "\\u003c"),
         }}
       />
       <LandingShell>
         <Hero />
         <Stays rooms={catalog.rooms} dayPassPrices={catalog.dayPassPrices} />
         <Rooms rooms={catalog.rooms} />
-        <Park prices={catalog.dayPassPrices} />
+        <Park prices={catalog.dayPassPrices} hours={catalog.hours} />
         <HowItWorks />
         <Services />
         <Gallery />
         <Reviews />
-        <Faq />
+        <Faq hours={catalog.hours} />
         <Closing />
-        <Contact />
+        <Contact hours={catalog.hours} />
       </LandingShell>
     </>
   );

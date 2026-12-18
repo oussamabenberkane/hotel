@@ -1,6 +1,6 @@
 /**
  * Single source of truth for every hotel fact: identity, contact, location,
- * hours, socials, prices and park features. Nothing else in the codebase
+ * reception hours, socials, prices and park features. Nothing else in the codebase
  * should hard-code these.
  *
  * Every value marked `// VERIFY` is unconfirmed placeholder data. The
@@ -48,17 +48,11 @@ export const site = {
     /** "Itinéraire" link: directions to the coordinates above. */
     mapsUrl: `https://www.google.com/maps/dir/?api=1&destination=${latitude},${longitude}`,
   },
-  /** Machine-readable check-in / check-out (JSON-LD, FAQ). */
-  times: {
-    checkIn: "14:00", // VERIFY
-    checkOut: "12:00", // VERIFY
-  },
-  hours: [
-    { label: "Réception", value: "24 h/24, 7 j/7" }, // VERIFY
-    { label: "Arrivée (check-in)", value: "à partir de 14 h" }, // VERIFY
-    { label: "Départ (check-out)", value: "avant 12 h" }, // VERIFY
-    { label: "Parc aquatique", value: "10 h – 18 h, en saison" }, // VERIFY
-  ],
+  /**
+   * Reception hours: the only hour that is not a setting. Check-in/out times, park hours and
+   * season come from hotel_settings (owner-editable), see lib/hours.ts and lib/domain/settings.ts.
+   */
+  receptionHours: "24 h/24, 7 j/7", // VERIFY
   /** Social profiles. A network renders only when `href` is a non-empty URL. */
   social: [
     { label: "Facebook", href: "" }, // VERIFY

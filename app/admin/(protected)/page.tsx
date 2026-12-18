@@ -4,7 +4,7 @@ import { EmptyState, PageHeader, Panel, StatusBadge } from "@/components/admin/u
 import { reservationStatusLabel, reservationStatusTone, roomStatusLabel } from "@/lib/admin/labels";
 import { formatShort } from "@/lib/dates";
 import type { RoomStatus } from "@/lib/db/schema";
-import { requireRole } from "@/lib/authz";
+import { requireStaffPage } from "@/lib/authz";
 import { getDashboard, type DashboardStay } from "@/lib/queries/admin/dashboard";
 
 export const metadata = { title: "Tableau de bord" };
@@ -60,7 +60,7 @@ function StayList({
 }
 
 export default async function DashboardPage() {
-  await requireRole("owner", "receptionist");
+  await requireStaffPage();
   const d = await getDashboard();
   const roomOrder: RoomStatus[] = ["available", "occupied", "cleaning", "maintenance"];
 

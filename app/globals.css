@@ -258,12 +258,25 @@
  * Hatched cells are dates the hotel cannot take; faded cells are simply out of reach.
  */
 @layer components {
+  /* Rows grow with the screen so the calendar fills the page on desktop. */
+  .cal-root {
+    --cal-row: 2.75rem;
+  }
+
+  @media (min-width: 1024px) {
+    .cal-root {
+      --cal-row: clamp(2.5rem, calc((100svh - 31rem) / var(--cal-weeks, 6)), 4.5rem);
+    }
+  }
+
   .cal-cell {
     --band: var(--color-primary-100);
-    height: 2.75rem;
-    padding: 0;
+    height: var(--cal-row);
+    padding: 3px 0;
     text-align: center;
     background-repeat: no-repeat;
+    background-clip: content-box;
+    background-origin: content-box;
   }
 
   .cal-cell[data-preview] {
@@ -305,11 +318,19 @@
     line-height: 1;
     transition:
       background-color 0.15s ease,
-      color 0.15s ease;
+      color 0.15s ease,
+      transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
   }
 
+  /* Open days lift like a pebble under the cursor and press in on click. */
   .cal-day:hover:not([aria-disabled="true"]) {
     background-color: var(--color-primary-100);
+    transform: scale(1.12);
+    z-index: 2;
+  }
+
+  .cal-day:active:not([aria-disabled="true"]) {
+    transform: scale(0.92);
   }
 
   .cal-cell[data-band] .cal-day:hover:not([aria-disabled="true"], [data-edge]) {
@@ -346,7 +367,8 @@
     background-color: var(--color-accent-700);
   }
 
-  .cal-day[data-edge="preview"] {
+  .cal-day[data-edge="preview"],
+  .cal-day[data-edge="preview"]:hover:not([aria-disabled="true"]) {
     background-color: #fff;
     color: var(--color-accent-800);
     box-shadow: inset 0 0 0 2px var(--color-accent-800);
@@ -375,6 +397,152 @@
     box-shadow: inset 0 0 0 1.5px var(--color-accent-600);
   }
 
+  /* A ring leaves the day you just clicked. */
+  .cal-day[data-ripple]::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border: 2px solid var(--color-primary-500);
+    pointer-events: none;
+    animation: cal-ripple 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+
+  @keyframes cal-ripple {
+    from {
+      opacity: 0.9;
+      transform: scale(0.9);
+    }
+    to {
+      opacity: 0;
+      transform: scale(2);
+    }
+  }
+
+  /* Arrival and departure stones spring into place. */
+  .cal-day[data-edge="chosen"] {
+    animation: stone-pop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  @keyframes stone-pop {
+    from {
+      transform: scale(0.55);
+    }
+    to {
+      transform: scale(1);
+    }
+  }
+
+  /* Months slide in from the side you are heading to. */
+  .cal-slide[data-dir="next"] {
+    animation: cal-slide-next 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .cal-slide[data-dir="prev"] {
+    animation: cal-slide-prev 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  @keyframes cal-slide-next {
+    from {
+      opacity: 0;
+      transform: translateX(36px);
+    }
+  }
+
+  @keyframes cal-slide-prev {
+    from {
+      opacity: 0;
+      transform: translateX(-36px);
+    }
+  }
+
+  .cal-hint {
+    animation: cal-hint-in 0.28s ease-out;
+  }
+
+  @keyframes cal-hint-in {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+  }
+
+  /* Night count that floats above the departure day. */
+  .cal-tip {
+    position: absolute;
+    bottom: calc(100% + 6px);
+    left: 50%;
+    z-index: 5;
+    padding: 0.25rem 0.5rem;
+    background: var(--color-accent-900);
+    color: #fff;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    line-height: 1.2;
+    white-space: nowrap;
+    pointer-events: none;
+    transform: translateX(-50%);
+    animation: cal-tip-in 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  .cal-tip::after {
+    content: "";
+    position: absolute;
+    top: 100%;
+    left: 50%;
+    margin-left: -4px;
+    border: 4px solid transparent;
+    border-top-color: var(--color-accent-900);
+  }
+
+  @keyframes cal-tip-in {
+    from {
+      opacity: 0;
+      transform: translateX(-50%) translateY(6px) scale(0.9);
+    }
+  }
+
+  .cal-chip {
+    min-height: 2.75rem;
+    padding: 0 1rem;
+    border: 1.5px solid var(--color-sand-300);
+    background: #fff;
+    color: var(--color-accent-800);
+    font-size: 0.9375rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition:
+      background-color 0.18s ease,
+      border-color 0.18s ease,
+      color 0.18s ease,
+      transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  .cal-chip:hover:not(:disabled) {
+    border-color: var(--color-primary-500);
+    background: var(--color-primary-50);
+    transform: translateY(-2px);
+  }
+
+  .cal-chip:active:not(:disabled) {
+    transform: scale(0.96);
+  }
+
+  .cal-chip[aria-pressed="true"] {
+    border-color: var(--color-accent-800);
+    background: var(--color-accent-800);
+    color: #fff;
+  }
+
+  .cal-chip:disabled {
+    cursor: not-allowed;
+    opacity: 0.4;
+  }
+
+  .cal-chip:focus-visible {
+    outline: 3px solid var(--color-accent-600);
+    outline-offset: 2px;
+  }
+
   @keyframes tide-fill {
     from {
       clip-path: inset(0 100% 0 0);
@@ -391,12 +559,24 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .cal-cell[data-tide] {
-    animation: none;
+  .cal-cell[data-tide],
+  .cal-slide,
+  .cal-hint,
+  .cal-tip,
+  .cal-day[data-edge="chosen"],
+  .cal-day[data-ripple]::before {
+    animation: none !important;
   }
 
-  .cal-day {
+  .cal-day,
+  .cal-chip {
     transition: none;
+  }
+
+  .cal-day:hover:not([aria-disabled="true"]),
+  .cal-day:active:not([aria-disabled="true"]),
+  .cal-chip:hover:not(:disabled) {
+    transform: none;
   }
 }
 
@@ -569,13 +749,41 @@
     border-radius: 999px;
     background: var(--b-dot);
   }
-  .a-badge[data-tone="amber"] { --b-bg: #fdf1d3; --b-fg: #7a4d00; --b-dot: #d98e04; }
-  .a-badge[data-tone="teal"] { --b-bg: #d9f3f3; --b-fg: #0a5159; --b-dot: #1e9ba6; }
-  .a-badge[data-tone="blue"] { --b-bg: #dbe9fb; --b-fg: #123f66; --b-dot: #2f6fb8; }
-  .a-badge[data-tone="green"] { --b-bg: #dcf4e3; --b-fg: #14532d; --b-dot: #2f9e5b; }
-  .a-badge[data-tone="rose"] { --b-bg: #fde4e8; --b-fg: #8a1d3a; --b-dot: #e0486b; }
-  .a-badge[data-tone="violet"] { --b-bg: #ebe4fa; --b-fg: #4a2a8a; --b-dot: #7c5cc4; }
-  .a-badge[data-tone="slate"] { --b-bg: #e8eef0; --b-fg: #34505e; --b-dot: #7b929d; }
+  .a-badge[data-tone="amber"] {
+    --b-bg: #fdf1d3;
+    --b-fg: #7a4d00;
+    --b-dot: #d98e04;
+  }
+  .a-badge[data-tone="teal"] {
+    --b-bg: #d9f3f3;
+    --b-fg: #0a5159;
+    --b-dot: #1e9ba6;
+  }
+  .a-badge[data-tone="blue"] {
+    --b-bg: #dbe9fb;
+    --b-fg: #123f66;
+    --b-dot: #2f6fb8;
+  }
+  .a-badge[data-tone="green"] {
+    --b-bg: #dcf4e3;
+    --b-fg: #14532d;
+    --b-dot: #2f9e5b;
+  }
+  .a-badge[data-tone="rose"] {
+    --b-bg: #fde4e8;
+    --b-fg: #8a1d3a;
+    --b-dot: #e0486b;
+  }
+  .a-badge[data-tone="violet"] {
+    --b-bg: #ebe4fa;
+    --b-fg: #4a2a8a;
+    --b-dot: #7c5cc4;
+  }
+  .a-badge[data-tone="slate"] {
+    --b-bg: #e8eef0;
+    --b-fg: #34505e;
+    --b-dot: #7b929d;
+  }
 
   /* Buttons for the staff area. */
   .a-btn {
@@ -601,17 +809,49 @@
     cursor: not-allowed;
     opacity: 0.55;
   }
-  .a-btn-primary { background: var(--color-lime-400); color: var(--color-accent-900); }
-  .a-btn-primary:hover:not(:disabled) { background: var(--color-lime-500); }
-  .a-btn-secondary { background: #fff; border-color: #9bb3ba; color: var(--color-accent-800); }
-  .a-btn-secondary:hover:not(:disabled) { background: #eaf4f5; border-color: var(--color-primary-600); }
-  .a-btn-danger { background: #fff; border-color: #e3a1b0; color: #9b1c3e; }
-  .a-btn-danger:hover:not(:disabled) { background: #fde4e8; border-color: #c93b60; }
-  .a-btn-danger-solid { background: #b3264a; color: #fff; }
-  .a-btn-danger-solid:hover:not(:disabled) { background: #961c3c; }
-  .a-btn-quiet { color: var(--color-accent-700); }
-  .a-btn-quiet:hover:not(:disabled) { background: #e3eff1; }
-  .a-btn-sm { min-height: 2rem; padding: 0.25rem 0.7rem; font-size: 0.875rem; }
+  .a-btn-primary {
+    background: var(--color-lime-400);
+    color: var(--color-accent-900);
+  }
+  .a-btn-primary:hover:not(:disabled) {
+    background: var(--color-lime-500);
+  }
+  .a-btn-secondary {
+    background: #fff;
+    border-color: #9bb3ba;
+    color: var(--color-accent-800);
+  }
+  .a-btn-secondary:hover:not(:disabled) {
+    background: #eaf4f5;
+    border-color: var(--color-primary-600);
+  }
+  .a-btn-danger {
+    background: #fff;
+    border-color: #e3a1b0;
+    color: #9b1c3e;
+  }
+  .a-btn-danger:hover:not(:disabled) {
+    background: #fde4e8;
+    border-color: #c93b60;
+  }
+  .a-btn-danger-solid {
+    background: #b3264a;
+    color: #fff;
+  }
+  .a-btn-danger-solid:hover:not(:disabled) {
+    background: #961c3c;
+  }
+  .a-btn-quiet {
+    color: var(--color-accent-700);
+  }
+  .a-btn-quiet:hover:not(:disabled) {
+    background: #e3eff1;
+  }
+  .a-btn-sm {
+    min-height: 2rem;
+    padding: 0.25rem 0.7rem;
+    font-size: 0.875rem;
+  }
 
   /* Sidebar navigation. */
   .a-nav-link {
@@ -624,10 +864,18 @@
     border-radius: 3px;
     color: #b9d2da;
     font-weight: 500;
-    transition: background-color 0.15s ease, color 0.15s ease;
+    transition:
+      background-color 0.15s ease,
+      color 0.15s ease;
   }
-  .a-nav-link:hover { background: rgb(255 255 255 / 0.07); color: #fff; }
-  .a-nav-link[aria-current="page"] { background: rgb(61 182 191 / 0.16); color: #fff; }
+  .a-nav-link:hover {
+    background: rgb(255 255 255 / 0.07);
+    color: #fff;
+  }
+  .a-nav-link[aria-current="page"] {
+    background: rgb(61 182 191 / 0.16);
+    color: #fff;
+  }
   .a-nav-link[aria-current="page"]::before {
     content: "";
     position: absolute;
@@ -672,7 +920,9 @@
     animation-direction: reverse;
   }
   @keyframes a-ripple {
-    to { transform: translateX(-50%); }
+    to {
+      transform: translateX(-50%);
+    }
   }
 
   /* Skeleton shimmer for loading states. */
@@ -683,7 +933,9 @@
     animation: a-shimmer 1.4s ease-in-out infinite;
   }
   @keyframes a-shimmer {
-    to { background-position: -200% 0; }
+    to {
+      background-position: -200% 0;
+    }
   }
 
   dialog.a-dialog {
@@ -709,5 +961,90 @@
   }
   .a-gauge-water {
     transition: none;
+  }
+}
+
+/*
+ * Confirmation screen. One staggered reveal on arrival: the check draws itself,
+ * a ring leaves it, then each block rises into place.
+ */
+@keyframes recap-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+
+@keyframes recap-tick {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes recap-pop {
+  from {
+    transform: scale(0.5);
+    opacity: 0;
+  }
+}
+
+@keyframes recap-ring {
+  from {
+    transform: scale(1);
+    opacity: 0.8;
+  }
+  to {
+    transform: scale(2.2);
+    opacity: 0;
+  }
+}
+
+@keyframes recap-line {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+.recap-rise {
+  animation: recap-rise 0.6s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation-delay: var(--d, 0ms);
+}
+
+.recap-check {
+  animation: recap-pop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
+}
+
+.recap-tick {
+  stroke-dasharray: 1;
+  animation: recap-tick 0.5s ease-out 0.35s backwards;
+}
+
+.recap-ring {
+  position: absolute;
+  inset: 0;
+  border: 2px solid var(--color-lime-400);
+  pointer-events: none;
+  animation: recap-ring 1s ease-out 0.4s both;
+}
+
+.recap-line {
+  transform-origin: left;
+  animation: recap-line 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.4s backwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .recap-rise,
+  .recap-check,
+  .recap-tick,
+  .recap-ring,
+  .recap-line {
+    animation: none;
+  }
+
+  .recap-ring {
+    display: none;
   }
 }

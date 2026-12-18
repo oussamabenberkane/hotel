@@ -14,6 +14,8 @@ export const dynamic = "force-dynamic";
 export default async function ProtectedLayout({ children }: { children: React.ReactNode }) {
   const user = await getSessionUser();
   if (!user) redirect("/admin/login");
+  // Temporary password: nothing else in /admin until it has been changed (also enforced in requireRole).
+  if (user.mustChangePassword) redirect("/admin/mot-de-passe");
 
   const db = getDb();
   const [[res], [pass]] = await Promise.all([

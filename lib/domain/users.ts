@@ -1,6 +1,7 @@
 import { randomInt } from "node:crypto";
 import { and, eq, ne } from "drizzle-orm";
 import { z } from "zod";
+import { APIError } from "better-auth/api";
 import { getAuth } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { user, type UserRole } from "@/lib/db/schema";
@@ -39,7 +40,11 @@ export type NewStaffInput = z.input<typeof newStaffSchema>;
  * Authorization is the caller's job: only an owner may call it (see
  * lib/actions/admin/users.ts); the seed script calls it for the first owner.
  */
-async function createStaffUser(input: NewStaffInput, role: UserRole) {
+async function createStaffUser(
+  input: NewStaffInput,
+  role: UserRole,
+  options: { mustChangePassword: boolean },
+) {
   const data = newStaffSchema.parse(input);
   const db = getDb();
   const [existing] = await db.select({ id: user.id }).from(user).where(eq(user.email, data.email));
@@ -48,7 +53,14 @@ async function createStaffUser(input: NewStaffInput, role: UserRole) {
   const ctx = await getAuth().$context;
   const hash = await ctx.password.hash(data.password);
   const created = await ctx.internalAdapter.createUser(
-    { email: data.email, name: data.name, emailVerified: true, role, isActive: true },
+    {
+      email: data.email,
+      name: data.name,
+      emailVerified: true,
+      role,
+      isActive: true,
+      mustChangePassword: options.mustChangePassword,
+    },
     { method: "admin" },
   );
   await ctx.internalAdapter.linkAccount({
@@ -62,10 +74,11 @@ async function createStaffUser(input: NewStaffInput, role: UserRole) {
 
 export function createReceptionist(input: NewStaffInput, actor: Actor) {
   if (actor.role !== "owner") throw new DomainError("INVALID_INPUT", "Réservé au propriétaire.");
-  return createStaffUser(input, "receptionist");
+  // The owner passes the password on (generated, shown once): it is temporary by definition.
+  return createStaffUser(input, "receptionist", { mustChangePassword: true });
 }
 
-/** Seed only: the first owner. Idempotent: an existing account is kept (password untouched) and made owner. */
+/** Seed only: the first owner, who chose their own password (so no forced change). Idempotent: an existing account is kept (password untouched) and made owner. */
 export async function ensureOwner(input: NewStaffInput) {
   const email = newStaffSchema.shape.email.parse(input.email);
   const db = getDb();
@@ -77,7 +90,7 @@ export async function ensureOwner(input: NewStaffInput) {
       .where(eq(user.id, existing.id));
     return { id: existing.id, created: false };
   }
-  const created = await createStaffUser(input, "owner");
+  const created = await createStaffUser(input, "owner", { mustChangePassword: false });
   return { id: created.id, created: true };
 }
 
@@ -121,9 +134,70 @@ export async function resetStaffPassword(userId: string, actor: Actor): Promise<
       "Le mot de passe d’un propriétaire se change depuis son propre compte.",
     );
   }
+  return setTemporaryPassword(userId);
+}
+
+/**
+ * Replaces the account's password with a generated temporary one, forces a change at the next
+ * sign-in and ends every open session. Returns the password: callers show it once. No authorization
+ * here: resetStaffPassword (owner, receptionists only) and scripts/reset-owner.ts call it.
+ */
+export async function setTemporaryPassword(userId: string): Promise<string> {
   const password = generateTemporaryPassword();
   const ctx = await getAuth().$context;
   await ctx.internalAdapter.updatePassword(userId, await ctx.password.hash(password));
+  await getDb()
+    .update(user)
+    .set({ mustChangePassword: true, updatedAt: new Date() })
+    .where(eq(user.id, userId));
   await ctx.internalAdapter.deleteUserSessions(userId);
   return password;
+}
+
+/** CLI recovery for a locked-out owner (npm run owner:reset). The account must exist and be an owner. */
+export async function resetOwnerPassword(email: string): Promise<{ id: string; password: string }> {
+  const normalized = newStaffSchema.shape.email.parse(email);
+  const [target] = await getDb().select().from(user).where(eq(user.email, normalized));
+  if (!target) throw new DomainError("NOT_FOUND", `Aucun compte avec l’e-mail ${normalized}.`);
+  if (target.role !== "owner") {
+    throw new DomainError("INVALID_INPUT", `${normalized} n’est pas un compte propriétaire.`);
+  }
+  // A deactivated owner stays deactivated: reactivating is a deliberate act in Équipe.
+  return { id: target.id, password: await setTemporaryPassword(target.id) };
+}
+
+/**
+ * Changes the signed-in user's own password (the current one is verified by Better Auth), signs
+ * out their other sessions and clears the "temporary password" flag. `headers` carry the session.
+ */
+export async function changeOwnPassword(
+  userId: string,
+  currentPassword: string,
+  newPassword: string,
+  headers: Headers,
+): Promise<void> {
+  if (newPassword === currentPassword) {
+    throw new DomainError("INVALID_INPUT", "Le nouveau mot de passe doit être différent de l’actuel.");
+  }
+  if (newPassword.length < MIN_PASSWORD_LENGTH || newPassword.length > 128) {
+    throw new DomainError(
+      "INVALID_INPUT",
+      `Le mot de passe doit faire entre ${MIN_PASSWORD_LENGTH} et 128 caractères.`,
+    );
+  }
+  try {
+    await getAuth().api.changePassword({
+      headers,
+      body: { currentPassword, newPassword, revokeOtherSessions: true },
+    });
+  } catch (error) {
+    if (error instanceof APIError && (error.statusCode === 400 || error.statusCode === 401)) {
+      throw new DomainError("INVALID_INPUT", "Le mot de passe actuel est incorrect.");
+    }
+    throw error;
+  }
+  await getDb()
+    .update(user)
+    .set({ mustChangePassword: false, updatedAt: new Date() })
+    .where(eq(user.id, userId));
 }

@@ -6,7 +6,13 @@ export type ActionResult<T = undefined> =
   | { ok: true; data: T }
   | {
       ok: false;
-      code: DomainErrorCode | "UNAUTHENTICATED" | "FORBIDDEN" | "INVALID_INPUT" | "ERROR";
+      code:
+        | DomainErrorCode
+        | "UNAUTHENTICATED"
+        | "FORBIDDEN"
+        | "PASSWORD_CHANGE_REQUIRED"
+        | "INVALID_INPUT"
+        | "ERROR";
       message: string;
     };
 
