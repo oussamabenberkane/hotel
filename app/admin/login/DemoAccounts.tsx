@@ -2,13 +2,18 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
+import { ChevronIcon } from "@/components/admin/icons";
 import { InlineError } from "@/components/admin/ui";
 import { demoSignInAction } from "@/lib/actions/admin/demo-login";
 import type { DemoAccount } from "@/lib/demo-accounts";
 
-/**
- * One-click sign-in for the test accounts, one card per role. The passwords stay on the server.
- */
+// Tinted, not solid: the cards stay quiet next to the real form above them.
+const TONES: Record<DemoAccount["role"], string> = {
+  owner: "bg-[#05283a]/[0.07] text-[var(--a-navy)]",
+  receptionist: "bg-[#ff6b4a]/[0.14] text-[#b53b1f]",
+};
+
+/** One-click sign-in for the test accounts, one row per role. The passwords stay on the server. */
 export function DemoAccounts({ accounts }: { accounts: DemoAccount[] }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
@@ -33,23 +38,14 @@ export function DemoAccounts({ accounts }: { accounts: DemoAccount[] }) {
   }
 
   return (
-    <section aria-labelledby="demo-title" className="mt-8">
+    <section aria-labelledby="demo-title" className="mt-7">
       <div className="flex items-center gap-3">
-        <span
-          className="h-px flex-1 border-t border-dashed border-[var(--a-field)]"
-          aria-hidden="true"
-        />
-        <h2 id="demo-title" className="text-ink-muted text-sm font-semibold">
-          Comptes de test
+        <span className="h-px flex-1 bg-[var(--a-line)]" aria-hidden="true" />
+        <h2 id="demo-title" className="text-ink-muted text-[0.8125rem] font-medium">
+          Ou entrer avec un compte de test
         </h2>
-        <span
-          className="h-px flex-1 border-t border-dashed border-[var(--a-field)]"
-          aria-hidden="true"
-        />
+        <span className="h-px flex-1 bg-[var(--a-line)]" aria-hidden="true" />
       </div>
-      <p className="text-ink-muted mt-2 text-center text-[0.8125rem]">
-        Un clic ouvre la session du rôle choisi.
-      </p>
 
       {error ? (
         <div className="mt-4">
@@ -57,9 +53,8 @@ export function DemoAccounts({ accounts }: { accounts: DemoAccount[] }) {
         </div>
       ) : null}
 
-      <ul className="mt-4 grid gap-3 sm:grid-cols-2">
+      <ul className="mt-4 space-y-2">
         {accounts.map((account) => {
-          const owner = account.role === "owner";
           const busy = pending && active === account.role;
           return (
             <li key={account.role}>
@@ -68,31 +63,26 @@ export function DemoAccounts({ accounts }: { accounts: DemoAccount[] }) {
                 onClick={() => signIn(account.role)}
                 disabled={pending}
                 aria-busy={busy}
-                className="group flex h-full w-full cursor-pointer flex-col items-start gap-3 rounded-2xl border border-[var(--a-line)] bg-white p-4 text-left transition duration-150 hover:border-[var(--a-primary)] hover:shadow-[var(--a-shadow)] active:translate-y-px disabled:cursor-not-allowed disabled:opacity-60"
+                className="group flex w-full cursor-pointer items-center gap-3.5 rounded-xl border border-[var(--a-line)] bg-white/60 px-3.5 py-3 text-left transition duration-150 hover:border-[#b9d3dd] hover:bg-white active:translate-y-px disabled:cursor-not-allowed disabled:opacity-60"
               >
-                <span className="flex w-full items-center gap-3">
-                  <span
-                    aria-hidden="true"
-                    className={`font-display grid size-10 shrink-0 place-items-center rounded-xl text-base font-bold text-white ${
-                      owner ? "bg-[var(--a-navy)]" : "bg-[var(--a-coral)]"
-                    }`}
-                  >
-                    {account.name.charAt(0)}
-                  </span>
-                  <span className="min-w-0">
-                    <span className="block font-semibold text-[var(--a-navy)]">
-                      {busy
-                        ? "Connexion…"
-                        : `Entrer en tant que ${account.roleLabel.toLowerCase()}`}
-                    </span>
-                    <span className="text-ink-muted a-mono block truncate text-xs">
+                <span
+                  aria-hidden="true"
+                  className={`font-display grid size-9 shrink-0 place-items-center rounded-lg text-[0.9375rem] font-bold ${TONES[account.role]}`}
+                >
+                  {account.roleLabel.charAt(0)}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-baseline gap-2">
+                    <span className="font-semibold text-[var(--a-navy)]">{account.roleLabel}</span>
+                    <span className="text-ink-muted a-mono hidden truncate text-xs sm:inline">
                       {account.email}
                     </span>
                   </span>
+                  <span className="text-ink-muted block text-[0.8125rem] leading-snug">
+                    {busy ? "Connexion…" : account.description}
+                  </span>
                 </span>
-                <span className="text-ink-muted text-[0.8125rem] leading-snug">
-                  {account.description}
-                </span>
+                <ChevronIcon className="text-ink-muted size-[1.125rem] shrink-0 transition duration-150 group-hover:translate-x-0.5 group-hover:text-[var(--a-primary)]" />
               </button>
             </li>
           );

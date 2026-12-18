@@ -94,6 +94,33 @@ export async function ensureOwner(input: NewStaffInput) {
   return { id: created.id, created: true };
 }
 
+/**
+ * The one-click test accounts (lib/demo-accounts.ts): creates the account when it is missing and
+ * keeps it usable (right role, active, no forced password change). With `resetPassword` the
+ * password is put back to the known one. Authorization is the caller's job.
+ */
+export async function ensureDemoAccount(
+  input: NewStaffInput,
+  role: UserRole,
+  options: { resetPassword?: boolean } = {},
+) {
+  const data = newStaffSchema.parse(input);
+  const db = getDb();
+  const [existing] = await db.select({ id: user.id }).from(user).where(eq(user.email, data.email));
+  if (!existing) {
+    await createStaffUser(data, role, { mustChangePassword: false });
+    return;
+  }
+  await db
+    .update(user)
+    .set({ role, isActive: true, mustChangePassword: false, updatedAt: new Date() })
+    .where(eq(user.id, existing.id));
+  if (options.resetPassword) {
+    const ctx = await getAuth().$context;
+    await ctx.internalAdapter.updatePassword(existing.id, await ctx.password.hash(data.password));
+  }
+}
+
 /** Deactivates / reactivates an account (accounts are never deleted). The last active owner cannot be deactivated. */
 export async function setUserActive(userId: string, isActive: boolean, actor: Actor) {
   if (actor.role !== "owner") throw new DomainError("INVALID_INPUT", "Réservé au propriétaire.");
@@ -177,7 +204,10 @@ export async function changeOwnPassword(
   headers: Headers,
 ): Promise<void> {
   if (newPassword === currentPassword) {
-    throw new DomainError("INVALID_INPUT", "Le nouveau mot de passe doit être différent de l’actuel.");
+    throw new DomainError(
+      "INVALID_INPUT",
+      "Le nouveau mot de passe doit être différent de l’actuel.",
+    );
   }
   if (newPassword.length < MIN_PASSWORD_LENGTH || newPassword.length > 128) {
     throw new DomainError(

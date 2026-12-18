@@ -27,7 +27,7 @@ async function main() {
   // The test accounts behind the login-page buttons (lib/demo-accounts.ts).
   const demoOwner = getDemoCredentials("owner")!;
   const demoReception = getDemoCredentials("receptionist")!;
-  await ensureOwner({ name: "Propriétaire", ...demoOwner });
+  await ensureOwner(demoOwner);
   const [owner] = await db.select().from(user).where(eq(user.email, demoOwner.email));
   if (!owner) throw new Error("Could not create the demo owner account.");
   const actor = { id: owner.id, role: "owner" as const };
@@ -121,9 +121,7 @@ async function main() {
     null,
   );
 
-  await createReceptionist({ name: "Amel Réception", ...demoReception }, actor).catch(
-    () => undefined,
-  );
+  await createReceptionist(demoReception, actor).catch(() => undefined);
   // Test accounts skip the "temporary password" screen, so one click lands on the dashboard.
   await db
     .update(user)
