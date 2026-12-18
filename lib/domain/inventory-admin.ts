@@ -1,7 +1,15 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import type { z } from "zod";
 import { getDb } from "@/lib/db";
-import { roomTypes, rooms, type Room, type RoomStatus, type RoomType } from "@/lib/db/schema";
+import {
+  reservationRooms,
+  reservations,
+  roomTypes,
+  rooms,
+  type Room,
+  type RoomStatus,
+  type RoomType,
+} from "@/lib/db/schema";
 import type {
   roomSchema,
   roomTypeSchema,
@@ -21,6 +29,27 @@ async function unique<T>(work: () => Promise<T>, message: string): Promise<T> {
 }
 
 export async function setRoomStatus(roomId: string, status: RoomStatus): Promise<Room> {
+  if (status === "available") {
+    // A room with a guest in it cannot be declared free by hand: check the guest out first.
+    const [stay] = await getDb()
+      .select({ id: reservationRooms.id })
+      .from(reservationRooms)
+      .innerJoin(reservations, eq(reservations.id, reservationRooms.reservationId))
+      .where(
+        and(
+          eq(reservationRooms.roomId, roomId),
+          eq(reservationRooms.active, true),
+          eq(reservations.status, "checked_in"),
+        ),
+      )
+      .limit(1);
+    if (stay) {
+      throw new DomainError(
+        "ROOM_CONFLICT",
+        "Un client séjourne dans cette chambre : enregistrez son départ d’abord.",
+      );
+    }
+  }
   const [row] = await getDb()
     .update(rooms)
     .set({ status, updatedAt: new Date() })

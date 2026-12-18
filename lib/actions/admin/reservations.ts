@@ -4,6 +4,8 @@ import { requirePermission } from "@/lib/authz";
 import {
   addInternalNote,
   assignRooms,
+  createReservationByStaff,
+  moveRoom,
   setReservationRoomType,
   transitionReservation,
   unassignRooms,
@@ -11,6 +13,9 @@ import {
 import {
   addNoteSchema,
   assignRoomsSchema,
+  createStaffReservationSchema,
+  earlyCheckOutSchema,
+  moveRoomSchema,
   setReservationRoomTypeSchema,
   transitionReservationSchema,
 } from "@/lib/validation/admin";
@@ -55,5 +60,32 @@ export async function setReservationRoomTypeAction(input: unknown) {
     const actor = await requirePermission("reservations.handle");
     const { reservationId, roomTypeId } = setReservationRoomTypeSchema.parse(input);
     await setReservationRoomType(reservationId, roomTypeId, actor);
+  });
+}
+
+/** Check-out; leaving before the planned date shortens the stay and frees the remaining nights. */
+export async function earlyCheckOutAction(input: unknown) {
+  return runAction(async () => {
+    const actor = await requirePermission("reservations.handle");
+    const { id, note } = earlyCheckOutSchema.parse(input);
+    const row = await transitionReservation(id, "checked_out", actor, note);
+    return { id: row.id, status: row.status, checkOut: row.checkOut };
+  });
+}
+
+export async function moveRoomAction(input: unknown) {
+  return runAction(async () => {
+    const actor = await requirePermission("reservations.handle");
+    const v = moveRoomSchema.parse(input);
+    await moveRoom(v.reservationId, v.fromRoomId, v.toRoomId, v.effectiveDate, v.reason, actor);
+  });
+}
+
+/** Phone booking (confirmed) or walk-in (checked in) entered by staff. */
+export async function createReservationByStaffAction(input: unknown) {
+  return runAction(async () => {
+    const actor = await requirePermission("reservations.handle");
+    const row = await createReservationByStaff(createStaffReservationSchema.parse(input), actor);
+    return { id: row.id, reference: row.reference, status: row.status };
   });
 }

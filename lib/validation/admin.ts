@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { roomStatus } from "@/lib/db/schema/inventory";
 import { reservationStatus } from "@/lib/db/schema/reservations";
+import { isoDate } from "./booking";
 import { dayPassStatus } from "@/lib/db/schema/day-passes";
 
 const id = z.uuid();
@@ -23,6 +24,39 @@ export const addNoteSchema = z.object({
   note: z.string().trim().min(1).max(1000),
 });
 export const setReservationRoomTypeSchema = z.object({ reservationId: id, roomTypeId: id });
+export const moveRoomSchema = z.object({
+  reservationId: id,
+  fromRoomId: id,
+  toRoomId: id,
+  effectiveDate: isoDate,
+  reason: z.string().trim().min(1).max(500),
+});
+export const earlyCheckOutSchema = z.object({
+  id,
+  note: z.string().trim().max(1000).optional(),
+});
+export const createStaffReservationSchema = z
+  .object({
+    source: z.enum(["phone", "walk_in"]),
+    status: z.enum(["confirmed", "checked_in"]),
+    fullName: z.string().trim().min(2).max(120),
+    email: z.string().trim().max(254).email(),
+    phone: z
+      .string()
+      .trim()
+      .regex(/^\+?[\d\s().-]{8,20}$/),
+    checkIn: isoDate,
+    checkOut: isoDate,
+    adults: z.number().int().min(1).max(10),
+    children: z.number().int().min(0).max(10).default(0),
+    message: z.string().trim().max(1000).optional(),
+    roomTypeId: id,
+    roomsCount: z.number().int().min(1).max(20).default(1),
+    roomIds: z.array(id).max(20).optional(),
+    autoAssign: z.boolean().optional(),
+    quotedTotalDzd: z.number().int().min(0).max(100_000_000).optional(),
+  })
+  .refine((v) => v.checkOut > v.checkIn, { path: ["checkOut"], message: "Départ après arrivée." });
 export const transitionDayPassSchema = z.object({ id, to: z.enum(dayPassStatus.enumValues) });
 export const setRoomStatusSchema = z.object({ roomId: id, status: z.enum(roomStatus.enumValues) });
 

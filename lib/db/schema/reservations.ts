@@ -35,6 +35,10 @@ export const reservationStatus = pgEnum("reservation_status", [
 ]);
 export type ReservationStatus = (typeof reservationStatus.enumValues)[number];
 
+/** Where a reservation came from: the public form, a phone call, or a guest at the desk. */
+export const reservationSource = pgEnum("reservation_source", ["web", "phone", "walk_in"]);
+export type ReservationSource = (typeof reservationSource.enumValues)[number];
+
 /** Renamed from `booking_requests` (rows preserved by migration 0002). */
 export const reservations = pgTable(
   "reservations",
@@ -45,6 +49,7 @@ export const reservations = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
     status: reservationStatus("status").notNull().default("pending"),
+    source: reservationSource("source").notNull().default("web"),
     fullName: text("full_name").notNull(),
     email: text("email").notNull(),
     phone: text("phone").notNull(),
