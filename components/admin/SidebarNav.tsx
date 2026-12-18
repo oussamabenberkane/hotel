@@ -53,7 +53,7 @@ export function SidebarNav({ role, counts }: { role: UserRole; counts: NavCounts
   })).filter((group) => group.items.length > 0);
 
   return (
-    <nav aria-label="Navigation principale" className="flex flex-col gap-5">
+    <nav aria-label="Navigation principale" className="flex flex-col gap-3.5">
       {groups.map((group, index) => (
         <div key={group.label ?? index} className="flex flex-col gap-0.5">
           {group.label ? <p className="a-nav-label max-lg:sr-only">{group.label}</p> : null}

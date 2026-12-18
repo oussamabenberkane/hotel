@@ -68,7 +68,12 @@ landing, in the FAQ and in the structured data come from the same settings; only
 
 ## Local data and tests
 
-- `npm run db:demo` fills a LOCAL database with sample reservations, day passes and a receptionist (refuses non-local URLs).
+- `npm run db:demo` fills a LOCAL database with a complete demo hotel (refuses non-local URLs): the three login-page test
+  accounts plus extra staff (one deactivated, one who must change their password), guests in house, arrivals and departures
+  today, pending / cancelled / declined / no-show requests with guest messages, a park day at 370/400, 12 months of payments
+  and expenses (a voided payment and expense included) and room statuses. Dates are relative to today. Safe to re-run: it
+  first EMPTIES reservations, day passes, payments, expenses and blocked dates (room types, rooms, settings and accounts are
+  kept), opens the park all year and sets its capacity to 400. It prints guest links and the accounts at the end.
 - `npm run test:components` (jsdom), `npm run test:unit`, `npm run test:integration` (needs `DATABASE_URL_TEST`, a throwaway database whose name contains "test").
 - E2E on a local database: `npm run build`, then
   `BETTER_AUTH_URL=http://localhost:3100 E2E_OWNER_EMAIL=... E2E_OWNER_PASSWORD=... npx playwright test tests/e2e/admin-ui.spec.ts`.

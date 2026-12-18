@@ -974,6 +974,15 @@
       radial-gradient(circle at 1px 1px, rgb(255 255 255 / 0.045) 1px, transparent 0) 0 0 / 22px 22px,
       linear-gradient(180deg, var(--a-navy-deep) 0%, var(--a-navy) 50%, var(--a-navy) 100%);
   }
+  /* The menu may scroll on short screens, but without a scrollbar on the navy panel. */
+  .a-sidebar-scroll {
+    scrollbar-width: none;
+    /* A soft fade at the bottom shows there is more below (the list ends with room to spare). */
+    mask-image: linear-gradient(to bottom, #000 calc(100% - 1.5rem), transparent);
+  }
+  .a-sidebar-scroll::-webkit-scrollbar {
+    display: none;
+  }
   .a-nav-label {
     padding: 0 0.75rem;
     margin: 0.25rem 0;
@@ -986,8 +995,8 @@
     display: flex;
     align-items: center;
     gap: 0.75rem;
-    min-height: 2.5rem;
-    padding: 0.4rem 0.75rem;
+    min-height: 2.25rem;
+    padding: 0.3rem 0.75rem;
     border-radius: 12px;
     color: #a9c6d3;
     font-weight: 500;

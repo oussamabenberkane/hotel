@@ -56,11 +56,11 @@ export function AdminShell({
   return (
     <ToastProvider>
       <div className="flex min-h-svh">
-        <aside className="a-sidebar sticky top-0 flex h-svh w-16 shrink-0 flex-col gap-5 overflow-y-auto px-3 py-5 lg:w-64">
+        <aside className="a-sidebar sticky top-0 flex h-svh w-16 shrink-0 flex-col gap-3 overflow-hidden px-3 py-4 lg:w-64">
           <Link
             href="/admin"
             aria-label={`${site.name}, tableau de bord`}
-            className="px-1 max-lg:grid max-lg:place-items-center max-lg:px-0"
+            className="shrink-0 px-1 max-lg:grid max-lg:place-items-center max-lg:px-0"
           >
             <span className="hidden lg:block">
               <AdminBrand />
@@ -71,20 +71,21 @@ export function AdminShell({
           <Link
             href="/admin/compte"
             title="Mon compte"
-            className="flex items-center gap-3 rounded-2xl bg-white/[0.06] p-3 ring-1 ring-white/[0.08] transition-colors hover:bg-white/10 max-lg:hidden"
+            className="flex shrink-0 items-center gap-3 rounded-2xl bg-white/[0.06] p-2.5 ring-1 ring-white/[0.08] transition-colors hover:bg-white/10 max-lg:hidden [@media(max-height:760px)]:hidden"
           >
-            <Avatar name={user.name} className="size-9 !bg-[#0a86ab]" />
+            <Avatar name={user.name} className="size-8 !bg-[#0a86ab]" />
             <span className="min-w-0 leading-tight">
               <span className="block truncate text-sm font-semibold text-white">{user.name}</span>
               <span className="block truncate text-xs text-[#8fb5c4]">{roleLabel[user.role]}</span>
             </span>
           </Link>
 
-          <div className="flex-1">
+          {/* Only the menu scrolls (on short screens); brand, account and footer stay put. */}
+          <div className="a-sidebar-scroll -mx-3 min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-6">
             <SidebarNav role={user.role} counts={counts} />
           </div>
 
-          <div className="flex flex-col gap-2.5 border-t border-white/10 pt-4">
+          <div className="flex shrink-0 flex-col gap-2.5 border-t border-white/10 pt-4">
             <Link
               href="/"
               target="_blank"
