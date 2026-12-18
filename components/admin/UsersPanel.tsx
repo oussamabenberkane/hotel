@@ -2,7 +2,7 @@
 
 import { useId, useState } from "react";
 import {
-  createReceptionistAction,
+  createStaffAction,
   resetPasswordAction,
   setUserActiveAction,
 } from "@/lib/actions/admin/users";
@@ -12,6 +12,31 @@ import { ConfirmDialog } from "./Dialog";
 import { SecretReveal } from "./SecretReveal";
 import { AField, InlineError, Panel, StatusBadge } from "./ui";
 import { useRunner } from "./useRunner";
+
+type AssignableRole = "admin" | "receptionist";
+
+const ROLE_CHOICES: {
+  value: AssignableRole;
+  title: string;
+  summary: string;
+  can: string[];
+  cannot: string;
+}[] = [
+  {
+    value: "receptionist",
+    title: "Réceptionniste",
+    summary: "Le travail au comptoir, jour après jour.",
+    can: ["Réservations et billets du parc", "État des chambres"],
+    cannot: "Pas d’accès aux réglages ni aux tarifs.",
+  },
+  {
+    value: "admin",
+    title: "Administrateur",
+    summary: "Gère l’hôtel au quotidien.",
+    can: ["Tout ce que fait la réception", "Types, chambres et réglages"],
+    cannot: "Ne modifie ni les tarifs ni l’équipe.",
+  },
+];
 
 type Pending = { kind: "deactivate" | "reactivate" | "reset"; user: StaffUser } | null;
 
@@ -26,12 +51,14 @@ export function UsersPanel({
   const action = useRunner();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
+  const [role, setRole] = useState<AssignableRole>("receptionist");
   const [secret, setSecret] = useState<{ title: string; intro: string; password: string } | null>(
     null,
   );
   const [pending, setPending] = useState<Pending>(null);
   const nameId = useId();
   const emailId = useId();
+  const roleName = useId();
   const activeOwners = users.filter((u) => u.role === "owner" && u.isActive).length;
 
   function confirm() {
@@ -96,7 +123,13 @@ export function UsersPanel({
                       </span>
                       <span className="text-ink-muted block text-sm">{u.email}</span>
                     </td>
-                    <td>{roleLabel[u.role]}</td>
+                    <td>
+                      <StatusBadge
+                        tone={u.role === "owner" ? "blue" : u.role === "admin" ? "teal" : "slate"}
+                      >
+                        {roleLabel[u.role]}
+                      </StatusBadge>
+                    </td>
                     <td>
                       <StatusBadge tone={u.isActive ? "green" : "slate"}>
                         {u.isActive ? "Actif" : "Désactivé"}
@@ -104,7 +137,7 @@ export function UsersPanel({
                     </td>
                     <td>
                       <div className="flex flex-wrap gap-1.5">
-                        {u.role === "receptionist" ? (
+                        {u.role !== "owner" ? (
                           <button
                             type="button"
                             className="a-btn a-btn-secondary a-btn-sm"
@@ -147,14 +180,14 @@ export function UsersPanel({
       </Panel>
 
       <Panel
-        title="Ajouter un réceptionniste"
-        description="Un mot de passe temporaire est généré et affiché une seule fois."
+        title="Ajouter un membre"
+        description="Choisissez son rôle. Un mot de passe temporaire est généré et affiché une seule fois."
       >
         <form
           noValidate
           onSubmit={(event) => {
             event.preventDefault();
-            create.run(() => createReceptionistAction({ name, email }), {
+            create.run(() => createStaffAction({ name, email, role }), {
               onSuccess: (data) => {
                 setSecret({
                   title: "Compte créé",
@@ -163,6 +196,7 @@ export function UsersPanel({
                 });
                 setName("");
                 setEmail("");
+                setRole("receptionist");
               },
             });
           }}
@@ -187,6 +221,61 @@ export function UsersPanel({
               autoComplete="off"
             />
           </AField>
+          <fieldset className="grid gap-2">
+            <legend className="text-accent-800 mb-1 text-sm font-semibold">Rôle</legend>
+            {ROLE_CHOICES.map((choice) => {
+              const checked = role === choice.value;
+              return (
+                <label
+                  key={choice.value}
+                  className={`relative block cursor-pointer rounded-xl border p-3.5 transition duration-150 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[var(--a-primary)] ${
+                    checked
+                      ? "border-[var(--a-primary)] bg-[#f1f9fc] shadow-[var(--a-shadow)]"
+                      : "border-[var(--a-line)] bg-white hover:border-[var(--a-field)]"
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name={roleName}
+                    value={choice.value}
+                    checked={checked}
+                    onChange={() => setRole(choice.value)}
+                    className="sr-only"
+                  />
+                  <span className="flex items-center justify-between gap-3">
+                    <span className="text-accent-800 font-semibold">{choice.title}</span>
+                    <span
+                      aria-hidden="true"
+                      className={`grid size-4 shrink-0 place-items-center rounded-full border ${
+                        checked ? "border-[var(--a-primary)]" : "border-[var(--a-field)]"
+                      }`}
+                    >
+                      {checked ? (
+                        <span className="size-2 rounded-full bg-[var(--a-primary)]" />
+                      ) : null}
+                    </span>
+                  </span>
+                  <span className="text-ink-muted mt-0.5 block text-[0.8125rem]">
+                    {choice.summary}
+                  </span>
+                  <ul className="mt-2 grid gap-0.5 text-[0.8125rem]">
+                    {choice.can.map((item) => (
+                      <li key={item} className="flex gap-2">
+                        <span aria-hidden="true" className="text-[var(--a-primary)]">
+                          ✓
+                        </span>
+                        {item}
+                      </li>
+                    ))}
+                    <li className="text-ink-muted flex gap-2">
+                      <span aria-hidden="true">–</span>
+                      {choice.cannot}
+                    </li>
+                  </ul>
+                </label>
+              );
+            })}
+          </fieldset>
           {create.error ? <InlineError>{create.error}</InlineError> : null}
           <div>
             <button

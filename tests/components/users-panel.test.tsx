@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const actions = vi.hoisted(() => ({
-  createReceptionistAction: vi.fn(),
+  createStaffAction: vi.fn(),
   resetPasswordAction: vi.fn(),
   setUserActiveAction: vi.fn(),
 }));
@@ -39,7 +39,7 @@ describe("UsersPanel", () => {
   });
 
   it("shows a generated password once after creating a receptionist", async () => {
-    actions.createReceptionistAction.mockResolvedValue({
+    actions.createStaffAction.mockResolvedValue({
       ok: true,
       data: { id: "n", email: "new@x.dz", password: "Abcdefgh23456789" },
     });
@@ -49,9 +49,10 @@ describe("UsersPanel", () => {
     await user.type(screen.getByLabelText("E-mail de connexion"), "new@x.dz");
     await user.click(screen.getByRole("button", { name: "Créer le compte" }));
     expect(await screen.findByTestId("temporary-password")).toHaveTextContent("Abcdefgh23456789");
-    expect(actions.createReceptionistAction).toHaveBeenCalledWith({
+    expect(actions.createStaffAction).toHaveBeenCalledWith({
       name: "Nouvelle Recep",
       email: "new@x.dz",
+      role: "receptionist",
     });
     await user.click(screen.getByRole("button", { name: "J’ai noté le mot de passe" }));
     await waitFor(() => expect(screen.queryByTestId("temporary-password")).not.toBeInTheDocument());
@@ -68,5 +69,32 @@ describe("UsersPanel", () => {
     expect(actions.resetPasswordAction).not.toHaveBeenCalled();
     await user.click(screen.getByRole("button", { name: "Générer le mot de passe" }));
     expect(await screen.findByTestId("temporary-password")).toHaveTextContent("ZzzzYyyy23456789");
+  });
+});
+
+describe("UsersPanel role choice", () => {
+  it("creates an administrator when that role is picked", async () => {
+    actions.createStaffAction.mockResolvedValue({
+      ok: true,
+      data: { id: "n", email: "adm@x.dz", password: "Abcdefgh23456789" },
+    });
+    const user = userEvent.setup();
+    render(<UsersPanel users={[owner]} currentUserId="o1" />);
+    await user.type(screen.getByLabelText("Nom"), "Nadia Admin");
+    await user.type(screen.getByLabelText("E-mail de connexion"), "adm@x.dz");
+    await user.click(screen.getByRole("radio", { name: /Administrateur/ }));
+    await user.click(screen.getByRole("button", { name: "Créer le compte" }));
+    expect(actions.createStaffAction).toHaveBeenCalledWith({
+      name: "Nadia Admin",
+      email: "adm@x.dz",
+      role: "admin",
+    });
+  });
+
+  it("offers no owner role and lets the owner reset an admin's password", () => {
+    const admin = { ...rec, id: "a1", name: "Admin", role: "admin" as const };
+    render(<UsersPanel users={[owner, admin]} currentUserId="o1" />);
+    expect(screen.queryByRole("radio", { name: /Propriétaire/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Nouveau mot de passe" })).toBeInTheDocument();
   });
 });

@@ -5,7 +5,7 @@ import { bigint, boolean, integer, pgEnum, pgTable, text, timestamp } from "driz
  * for this config) plus the two staff columns `role` and `is_active`.
  * Keep property names in sync with Better Auth's field names.
  */
-export const userRole = pgEnum("user_role", ["owner", "receptionist"]);
+export const userRole = pgEnum("user_role", ["owner", "admin", "receptionist"]);
 export type UserRole = (typeof userRole.enumValues)[number];
 
 export const user = pgTable("user", {

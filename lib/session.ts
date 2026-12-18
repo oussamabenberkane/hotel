@@ -2,6 +2,7 @@ import { headers } from "next/headers";
 import { getAuth } from "@/lib/auth";
 import type { Actor } from "@/lib/domain/actor";
 import type { UserRole } from "@/lib/db/schema";
+import { STAFF_ROLES } from "@/lib/permissions";
 
 export type SessionUser = Actor & {
   email: string;
@@ -24,7 +25,7 @@ export async function getSessionUser(): Promise<SessionUser | null> {
       }
     | undefined;
   if (!user || user.isActive === false) return null;
-  if (user.role !== "owner" && user.role !== "receptionist") return null;
+  if (!(STAFF_ROLES as readonly (string | undefined)[]).includes(user.role)) return null;
   return {
     id: user.id,
     email: user.email,

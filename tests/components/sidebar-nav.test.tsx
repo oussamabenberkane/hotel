@@ -13,6 +13,15 @@ describe("SidebarNav permission gating", () => {
     );
   });
 
+  it("admin sees settings and room types but not the team", () => {
+    render(<SidebarNav role="admin" counts={counts} />);
+    const hrefs = links();
+    expect(hrefs).toEqual(
+      expect.arrayContaining(["/admin/parametres", "/admin/types-de-chambre", "/admin/chambres"]),
+    );
+    expect(hrefs).not.toContain("/admin/equipe");
+  });
+
   it("receptionist sees desk entries only", () => {
     render(<SidebarNav role="receptionist" counts={counts} />);
     const hrefs = links();

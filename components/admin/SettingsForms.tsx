@@ -75,9 +75,12 @@ export type SettingsValues = {
 export function SettingsForms({
   values,
   roomTypes,
+  canEditPrices,
 }: {
   values: SettingsValues;
   roomTypes: { id: string; name: string; basePriceDzd: number }[];
+  /** Prices are the owner's: other roles see them but cannot change them (the server refuses too). */
+  canEditPrices: boolean;
 }) {
   const uid = useId();
   const [capacity, setCapacity] = useState(String(values.capacity));
@@ -188,40 +191,82 @@ export function SettingsForms({
         uid={uid}
       />
 
-      <SettingCard
-        title="Tarifs des billets journée"
-        description="Affichés sur le site et utilisés pour le total estimé des demandes."
-        invalid={pricesInvalid}
-        onSave={(run) => save("daypass.prices", prices, run)}
-      >
-        <div className="grid gap-4 sm:grid-cols-3">
-          {(
-            [
-              ["adult", "Adulte", adult, setAdult],
-              ["child", "Enfant", child, setChild],
-              ["family", "Famille (2 + 2)", family, setFamily],
-            ] as const
-          ).map(([key, label, value, set]) => (
-            <AField key={key} id={`${uid}-p-${key}`} label={`${label} (DA)`}>
-              <input
-                id={`${uid}-p-${key}`}
-                inputMode="numeric"
-                className="a-input"
-                value={value}
-                onChange={(e) => set(e.target.value.replace(/[^\d]/g, ""))}
-              />
-            </AField>
-          ))}
-        </div>
-        {pricesInvalid ? (
-          <p className="mt-2 text-[0.8125rem] font-medium text-[#b42318]">
-            Renseignez les trois tarifs en dinars entiers.
-          </p>
-        ) : null}
-      </SettingCard>
+      {canEditPrices ? (
+        <SettingCard
+          title="Tarifs des billets journée"
+          description="Affichés sur le site et utilisés pour le total estimé des demandes."
+          invalid={pricesInvalid}
+          onSave={(run) => save("daypass.prices", prices, run)}
+        >
+          <div className="grid gap-4 sm:grid-cols-3">
+            {(
+              [
+                ["adult", "Adulte", adult, setAdult],
+                ["child", "Enfant", child, setChild],
+                ["family", "Famille (2 + 2)", family, setFamily],
+              ] as const
+            ).map(([key, label, value, set]) => (
+              <AField key={key} id={`${uid}-p-${key}`} label={`${label} (DA)`}>
+                <input
+                  id={`${uid}-p-${key}`}
+                  inputMode="numeric"
+                  className="a-input"
+                  value={value}
+                  onChange={(e) => set(e.target.value.replace(/[^\d]/g, ""))}
+                />
+              </AField>
+            ))}
+          </div>
+          {pricesInvalid ? (
+            <p className="mt-2 text-[0.8125rem] font-medium text-[#b42318]">
+              Renseignez les trois tarifs en dinars entiers.
+            </p>
+          ) : null}
+        </SettingCard>
+      ) : null}
 
-      <RoomPrices roomTypes={roomTypes} uid={uid} />
+      {canEditPrices ? (
+        <RoomPrices roomTypes={roomTypes} uid={uid} />
+      ) : (
+        <ReadOnlyPrices passPrices={values.passPrices} roomTypes={roomTypes} />
+      )}
     </div>
+  );
+}
+
+function ReadOnlyPrices({
+  passPrices,
+  roomTypes,
+}: {
+  passPrices: SettingsValues["passPrices"];
+  roomTypes: { id: string; name: string; basePriceDzd: number }[];
+}) {
+  return (
+    <Panel
+      title="Tarifs"
+      description="Seul le propriétaire modifie les tarifs. Vous les voyez ici à titre d’information."
+      className="lg:col-span-2"
+    >
+      <dl className="grid gap-x-8 gap-y-2 sm:grid-cols-2">
+        {[
+          ["Billet adulte", passPrices.adult, ""],
+          ["Billet enfant", passPrices.child, ""],
+          ["Billet famille (2 + 2)", passPrices.family, ""],
+          ...roomTypes.map((t) => [t.name, t.basePriceDzd, " / nuit"] as const),
+        ].map(([label, amount, unit]) => (
+          <div
+            key={String(label)}
+            className="flex justify-between gap-3 border-b border-[var(--a-line-soft)] py-1.5"
+          >
+            <dt className="text-ink-muted">{label}</dt>
+            <dd className="text-accent-800 font-semibold">
+              {formatDA(Number(amount))}
+              {unit}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </Panel>
   );
 }
 

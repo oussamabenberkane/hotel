@@ -10,6 +10,7 @@ import type { DemoAccount } from "@/lib/demo-accounts";
 // Tinted, not solid: the cards stay quiet next to the real form above them.
 const TONES: Record<DemoAccount["role"], string> = {
   owner: "bg-[#05283a]/[0.07] text-[var(--a-navy)]",
+  admin: "bg-[#0a86ab]/[0.12] text-[#065d78]",
   receptionist: "bg-[#ff6b4a]/[0.14] text-[#b53b1f]",
 };
 

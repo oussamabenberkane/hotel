@@ -11,11 +11,12 @@ const domain = vi.hoisted(() => ({
     setRoomStatus: vi.fn(),
   },
   users: {
-    createReceptionist: vi.fn(),
+    createStaffMember: vi.fn(),
+    ASSIGNABLE_ROLES: ["admin", "receptionist"],
     resetStaffPassword: vi.fn(),
     setUserActive: vi.fn(),
     generateTemporaryPassword: () => "x",
-    newStaffSchema: { omit: () => ({ parse: (v: unknown) => v }) },
+    newStaffSchema: { omit: () => ({ extend: () => ({ parse: (v: unknown) => v }) }) },
   },
 }));
 vi.mock("@/lib/domain/settings", () => domain.settings);
@@ -35,7 +36,7 @@ import {
 } from "@/lib/actions/admin/inventory";
 import { updateSettingAction } from "@/lib/actions/admin/settings";
 import {
-  createReceptionistAction,
+  createStaffAction,
   resetPasswordAction,
   setUserActiveAction,
 } from "@/lib/actions/admin/users";
@@ -51,7 +52,7 @@ describe("receptionist is refused by every owner-only action", () => {
       () =>
         updateSettingAction({ key: "daypass.prices", value: { adult: 1, child: 1, family: 1 } }),
     ],
-    ["createReceptionistAction", () => createReceptionistAction({ name: "Abc", email: "a@b.dz" })],
+    ["createStaffAction", () => createStaffAction({ name: "Abc", email: "a@b.dz" })],
     ["resetPasswordAction", () => resetPasswordAction({ userId: "u1" })],
     ["setUserActiveAction", () => setUserActiveAction({ userId: "u1", isActive: false })],
     ["updateRoomTypeAction", () => updateRoomTypeAction({ id: uuid, patch: { basePriceDzd: 1 } })],

@@ -72,10 +72,19 @@ async function createStaffUser(
   return { id: created.id, email: data.email, name: data.name, role };
 }
 
-export function createReceptionist(input: NewStaffInput, actor: Actor) {
+/** Roles the owner may hand out from the Équipe page. Owners are never created from the UI. */
+export const ASSIGNABLE_ROLES = ["admin", "receptionist"] as const;
+export type AssignableRole = (typeof ASSIGNABLE_ROLES)[number];
+
+export function createStaffMember(input: NewStaffInput, role: AssignableRole, actor: Actor) {
   if (actor.role !== "owner") throw new DomainError("INVALID_INPUT", "Réservé au propriétaire.");
+  if (!ASSIGNABLE_ROLES.includes(role)) throw new DomainError("INVALID_INPUT", "Rôle invalide.");
   // The owner passes the password on (generated, shown once): it is temporary by definition.
-  return createStaffUser(input, "receptionist", { mustChangePassword: true });
+  return createStaffUser(input, role, { mustChangePassword: true });
+}
+
+export function createReceptionist(input: NewStaffInput, actor: Actor) {
+  return createStaffMember(input, "receptionist", actor);
 }
 
 /** Seed only: the first owner, who chose their own password (so no forced change). Idempotent: an existing account is kept (password untouched) and made owner. */
@@ -147,7 +156,7 @@ export async function setUserActive(userId: string, isActive: boolean, actor: Ac
 }
 
 /**
- * Owner only: sets a new temporary password on a receptionist account and ends its
+ * Owner only: sets a new temporary password on an admin or receptionist account and ends its
  * open sessions. Returns the password: the caller shows it once, it is never stored in clear.
  * Owner accounts are not reset from here.
  */

@@ -16,7 +16,7 @@ async function main() {
   const { createReservation, createReservationByStaff } =
     await import("../lib/domain/reservations");
   const { createDayPassRequest } = await import("../lib/domain/day-passes");
-  const { createReceptionist } = await import("../lib/domain/users");
+  const { createReceptionist, createStaffMember } = await import("../lib/domain/users");
   const { addDays, todayInAlgiers } = await import("../lib/dates");
   const { eq, inArray } = await import("drizzle-orm");
 
@@ -26,6 +26,7 @@ async function main() {
   const db = getDb();
   // The test accounts behind the login-page buttons (lib/demo-accounts.ts).
   const demoOwner = getDemoCredentials("owner")!;
+  const demoAdmin = getDemoCredentials("admin")!;
   const demoReception = getDemoCredentials("receptionist")!;
   await ensureOwner(demoOwner);
   const [owner] = await db.select().from(user).where(eq(user.email, demoOwner.email));
@@ -122,12 +123,13 @@ async function main() {
   );
 
   await createReceptionist(demoReception, actor).catch(() => undefined);
+  await createStaffMember(demoAdmin, "admin", actor).catch(() => undefined);
   // Test accounts skip the "temporary password" screen, so one click lands on the dashboard.
   await db
     .update(user)
     .set({ mustChangePassword: false, isActive: true })
-    .where(inArray(user.email, [demoOwner.email, demoReception.email]));
-  console.log(`demo data ready: ${demoOwner.email} / ${demoReception.email}`);
+    .where(inArray(user.email, [demoOwner.email, demoAdmin.email, demoReception.email]));
+  console.log(`demo data ready: ${demoOwner.email} / ${demoAdmin.email} / ${demoReception.email}`);
   await closeDb();
 }
 

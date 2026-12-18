@@ -3,20 +3,28 @@ import type { UserRole } from "@/lib/db/schema";
 // Pure and importable from client components (no session, no database).
 /**
  * What each role may do. Nothing is ever hard-deleted: "cancel" replaces delete.
- *  - owner: everything.
+ *  - owner: everything, including prices and the team.
+ *  - admin: the day-to-day manager. Everything a receptionist does, plus rooms, room types and
+ *    settings. Never prices, and never staff accounts.
  *  - receptionist: handle reservations and day passes, change room status, add notes.
  */
+export const STAFF_ROLES = [
+  "owner",
+  "admin",
+  "receptionist",
+] as const satisfies readonly UserRole[];
+
 export const PERMISSIONS = {
-  "reservations.view": ["owner", "receptionist"],
-  "reservations.handle": ["owner", "receptionist"], // confirm, decline, cancel, assign rooms, check-in/out
-  "reservations.notes": ["owner", "receptionist"],
-  "daypasses.view": ["owner", "receptionist"],
-  "daypasses.handle": ["owner", "receptionist"],
-  "rooms.status": ["owner", "receptionist"],
-  "rooms.edit": ["owner"],
-  "roomTypes.edit": ["owner"],
+  "reservations.view": STAFF_ROLES,
+  "reservations.handle": STAFF_ROLES, // confirm, decline, cancel, assign rooms, check-in/out
+  "reservations.notes": STAFF_ROLES,
+  "daypasses.view": STAFF_ROLES,
+  "daypasses.handle": STAFF_ROLES,
+  "rooms.status": STAFF_ROLES,
+  "rooms.edit": ["owner", "admin"],
+  "roomTypes.edit": ["owner", "admin"],
   "prices.edit": ["owner"],
-  "settings.edit": ["owner"],
+  "settings.edit": ["owner", "admin"],
   "users.manage": ["owner"],
 } as const satisfies Record<string, readonly UserRole[]>;
 

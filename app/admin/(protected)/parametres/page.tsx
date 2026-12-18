@@ -2,7 +2,7 @@ import { asc } from "drizzle-orm";
 import { PageHeader, Panel, EmptyState } from "@/components/admin/ui";
 import { SettingsForms } from "@/components/admin/SettingsForms";
 import { SETTING_LABELS } from "@/lib/admin/labels";
-import { requirePagePermission } from "@/lib/authz";
+import { can, requirePagePermission } from "@/lib/authz";
 import { formatDA } from "@/lib/format";
 import { getDb } from "@/lib/db";
 import { roomTypes } from "@/lib/db/schema";
@@ -30,7 +30,7 @@ function auditLabel(key: string): string {
 }
 
 export default async function SettingsPage() {
-  await requirePagePermission("settings.edit");
+  const user = await requirePagePermission("settings.edit");
   const [{ settings, audit }, types] = await Promise.all([
     getSettingsScreen(),
     getDb()
@@ -55,6 +55,7 @@ export default async function SettingsPage() {
           passPrices: settings["daypass.prices"],
         }}
         roomTypes={types}
+        canEditPrices={can(user.role, "prices.edit")}
       />
       <Panel title="Derniers changements" className="mt-5" flush>
         {audit.length === 0 ? (

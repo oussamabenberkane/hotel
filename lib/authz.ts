@@ -21,8 +21,8 @@ export class AuthzError extends Error {
   }
 }
 
-export { PERMISSIONS, can, type Permission } from "@/lib/permissions";
-import { PERMISSIONS, type Permission } from "@/lib/permissions";
+export { PERMISSIONS, STAFF_ROLES, can, type Permission } from "@/lib/permissions";
+import { PERMISSIONS, STAFF_ROLES, type Permission } from "@/lib/permissions";
 
 /** Pure check, shared by requireRole and the tests. */
 export function authorize<U extends { role: UserRole }>(
@@ -48,14 +48,14 @@ export async function requireRole(...roles: UserRole[]): Promise<SessionUser> {
 
 /** A signed-in staff member, even one who must still change a temporary password. */
 export async function requireSignedIn(): Promise<SessionUser> {
-  return authorize(await getSessionUser(), ["owner", "receptionist"]);
+  return authorize(await getSessionUser(), STAFF_ROLES);
 }
 
-/** For pages: like requireRole("owner", "receptionist"), redirecting instead of throwing. */
+/** For pages: like requireRole(...STAFF_ROLES), redirecting instead of throwing. */
 export async function requireStaffPage(): Promise<SessionUser> {
   const { redirect } = await import("next/navigation");
   try {
-    return await requireRole("owner", "receptionist");
+    return await requireRole(...STAFF_ROLES);
   } catch (error) {
     if (error instanceof AuthzError) redirect(redirectFor(error));
     throw error;

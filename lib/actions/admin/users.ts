@@ -3,7 +3,8 @@
 import { z } from "zod";
 import { requirePermission } from "@/lib/authz";
 import {
-  createReceptionist,
+  ASSIGNABLE_ROLES,
+  createStaffMember,
   generateTemporaryPassword,
   newStaffSchema,
   resetStaffPassword,
@@ -12,23 +13,25 @@ import {
 import { setUserActiveSchema } from "@/lib/validation/admin";
 import { runAction } from "./result";
 
-const newReceptionistSchema = newStaffSchema.omit({ password: true });
+const newStaffMemberSchema = newStaffSchema.omit({ password: true }).extend({
+  role: z.enum(ASSIGNABLE_ROLES),
+});
 
 /**
- * Owner only. Creates a receptionist with a generated temporary password, returned
+ * Owner only. Creates an admin or a receptionist with a generated temporary password, returned
  * ONCE in this result (it is not stored in clear and cannot be read again).
  */
-export async function createReceptionistAction(input: unknown) {
+export async function createStaffAction(input: unknown) {
   return runAction(async () => {
     const actor = await requirePermission("users.manage");
-    const data = newReceptionistSchema.parse(input);
+    const { role, ...data } = newStaffMemberSchema.parse(input);
     const password = generateTemporaryPassword();
-    const created = await createReceptionist({ ...data, password }, actor);
+    const created = await createStaffMember({ ...data, password }, role, actor);
     return { id: created.id, email: created.email, password };
   });
 }
 
-/** Owner only. New temporary password for a receptionist, shown once. */
+/** Owner only. New temporary password for an admin or receptionist, shown once. */
 export async function resetPasswordAction(input: unknown) {
   return runAction(async () => {
     const actor = await requirePermission("users.manage");

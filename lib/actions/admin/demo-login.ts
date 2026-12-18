@@ -15,7 +15,7 @@ import { runAction } from "./result";
 export async function demoSignInAction(role: string) {
   return runAction(async () => {
     const account = getDemoCredentials(role);
-    if (!account || (role !== "owner" && role !== "receptionist")) {
+    if (!account || (role !== "owner" && role !== "admin" && role !== "receptionist")) {
       throw new DomainError("NOT_FOUND", "Connexion de test indisponible.");
     }
     const credentials = { email: account.email, password: account.password };

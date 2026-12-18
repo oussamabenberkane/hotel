@@ -18,18 +18,18 @@ import {
 const user = (role: UserRole) => ({ id: `u-${role}`, email: `${role}@x.test`, name: role, role });
 
 /** The permission matrix of the spec, written out independently of PERMISSIONS. */
-const EXPECTED: Record<Permission, { owner: boolean; receptionist: boolean }> = {
-  "reservations.view": { owner: true, receptionist: true },
-  "reservations.handle": { owner: true, receptionist: true },
-  "reservations.notes": { owner: true, receptionist: true },
-  "daypasses.view": { owner: true, receptionist: true },
-  "daypasses.handle": { owner: true, receptionist: true },
-  "rooms.status": { owner: true, receptionist: true },
-  "rooms.edit": { owner: true, receptionist: false },
-  "roomTypes.edit": { owner: true, receptionist: false },
-  "prices.edit": { owner: true, receptionist: false },
-  "settings.edit": { owner: true, receptionist: false },
-  "users.manage": { owner: true, receptionist: false },
+const EXPECTED: Record<Permission, { owner: boolean; admin: boolean; receptionist: boolean }> = {
+  "reservations.view": { owner: true, admin: true, receptionist: true },
+  "reservations.handle": { owner: true, admin: true, receptionist: true },
+  "reservations.notes": { owner: true, admin: true, receptionist: true },
+  "daypasses.view": { owner: true, admin: true, receptionist: true },
+  "daypasses.handle": { owner: true, admin: true, receptionist: true },
+  "rooms.status": { owner: true, admin: true, receptionist: true },
+  "rooms.edit": { owner: true, admin: true, receptionist: false },
+  "roomTypes.edit": { owner: true, admin: true, receptionist: false },
+  "prices.edit": { owner: true, admin: false, receptionist: false },
+  "settings.edit": { owner: true, admin: true, receptionist: false },
+  "users.manage": { owner: true, admin: false, receptionist: false },
 };
 
 beforeEach(() => {
@@ -42,9 +42,9 @@ describe("permission matrix", () => {
   });
   for (const [permission, roles] of Object.entries(EXPECTED) as [
     Permission,
-    { owner: boolean; receptionist: boolean },
+    { owner: boolean; admin: boolean; receptionist: boolean },
   ][]) {
-    for (const role of ["owner", "receptionist"] as const) {
+    for (const role of ["owner", "admin", "receptionist"] as const) {
       it(`${role} ${roles[role] ? "can" : "cannot"} ${permission}`, () => {
         expect(can(role, permission)).toBe(roles[role]);
       });
@@ -99,7 +99,7 @@ describe("requireRole", () => {
 describe("requirePermission", () => {
   for (const [permission, roles] of Object.entries(EXPECTED) as [
     Permission,
-    { owner: boolean; receptionist: boolean },
+    { owner: boolean; admin: boolean; receptionist: boolean },
   ][]) {
     for (const role of ["owner", "receptionist"] as const) {
       it(`${role} → ${permission} ${roles[role] ? "allowed" : "FORBIDDEN"}`, async () => {

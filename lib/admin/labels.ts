@@ -64,6 +64,7 @@ export const sourceLabel: Record<ReservationSource, string> = {
 
 export const roleLabel: Record<UserRole, string> = {
   owner: "Propriétaire",
+  admin: "Administrateur",
   receptionist: "Réceptionniste",
 };
 

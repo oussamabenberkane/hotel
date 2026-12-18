@@ -5,7 +5,7 @@ import type { UserRole } from "@/lib/db/schema";
  * action creates them on first use (see demoSignInAction); `npm run db:demo` does too, with sample data.
  */
 export type DemoAccount = {
-  role: Extract<UserRole, "owner" | "receptionist">;
+  role: UserRole;
   name: string;
   roleLabel: string;
   description: string;
@@ -14,6 +14,7 @@ export type DemoAccount = {
 
 const CREDENTIALS = {
   owner: { name: "Propriétaire", email: "owner@aqua.local", password: "OwnerPass-12345" },
+  admin: { name: "Nadia Administration", email: "admin@aqua.local", password: "AdminPass-123456" },
   receptionist: {
     name: "Amel Réception",
     email: "reception@aqua.local",
@@ -23,7 +24,7 @@ const CREDENTIALS = {
 
 /** Server only: includes the password. */
 export function getDemoCredentials(role: string) {
-  if (role !== "owner" && role !== "receptionist") return null;
+  if (role !== "owner" && role !== "admin" && role !== "receptionist") return null;
   return CREDENTIALS[role];
 }
 
@@ -36,6 +37,13 @@ export function listDemoAccounts(): DemoAccount[] {
       roleLabel: "Propriétaire",
       description: "Tout l’espace, équipe et réglages compris.",
       email: CREDENTIALS.owner.email,
+    },
+    {
+      role: "admin",
+      name: "Administrateur",
+      roleLabel: "Administrateur",
+      description: "Comme la réception, plus les chambres et les réglages.",
+      email: CREDENTIALS.admin.email,
     },
     {
       role: "receptionist",

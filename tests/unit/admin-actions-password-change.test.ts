@@ -5,12 +5,13 @@ const domain = vi.hoisted(() => ({
   settings: { updateSetting: vi.fn(), isSettingKey: () => true },
   reservations: {},
   users: {
-    createReceptionist: vi.fn(),
+    createStaffMember: vi.fn(),
+    ASSIGNABLE_ROLES: ["admin", "receptionist"],
     resetStaffPassword: vi.fn(),
     setUserActive: vi.fn(),
     changeOwnPassword: vi.fn(),
     generateTemporaryPassword: () => "x",
-    newStaffSchema: { omit: () => ({ parse: (v: unknown) => v }) },
+    newStaffSchema: { omit: () => ({ extend: () => ({ parse: (v: unknown) => v }) }) },
   },
 }));
 vi.mock("@/lib/domain/settings", () => domain.settings);
@@ -30,7 +31,7 @@ vi.mock("@/lib/session", () => ({
 import { changePasswordAction } from "@/lib/actions/admin/account";
 import { updateSettingAction } from "@/lib/actions/admin/settings";
 import {
-  createReceptionistAction,
+  createStaffAction,
   resetPasswordAction,
   setUserActiveAction,
 } from "@/lib/actions/admin/users";
@@ -40,13 +41,13 @@ beforeEach(() => vi.clearAllMocks());
 describe("a user on a temporary password", () => {
   it.each([
     ["updateSettingAction", () => updateSettingAction({ key: "park.daily_capacity", value: 10 })],
-    ["createReceptionistAction", () => createReceptionistAction({ name: "Abc", email: "a@b.dz" })],
+    ["createStaffAction", () => createStaffAction({ name: "Abc", email: "a@b.dz" })],
     ["resetPasswordAction", () => resetPasswordAction({ userId: "u1" })],
     ["setUserActiveAction", () => setUserActiveAction({ userId: "u1", isActive: false })],
   ])("%s → PASSWORD_CHANGE_REQUIRED, domain untouched (even for an owner)", async (_n, run) => {
     await expect(run()).resolves.toMatchObject({ ok: false, code: "PASSWORD_CHANGE_REQUIRED" });
     expect(domain.settings.updateSetting).not.toHaveBeenCalled();
-    expect(domain.users.createReceptionist).not.toHaveBeenCalled();
+    expect(domain.users.createStaffMember).not.toHaveBeenCalled();
     expect(domain.users.resetStaffPassword).not.toHaveBeenCalled();
     expect(domain.users.setUserActive).not.toHaveBeenCalled();
   });

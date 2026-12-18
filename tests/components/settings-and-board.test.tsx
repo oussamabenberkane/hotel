@@ -28,7 +28,7 @@ describe("SettingsForms", () => {
   it("rejects a zero capacity and saves a valid one through the action", async () => {
     settings.updateSettingAction.mockResolvedValue({ ok: true, data: undefined });
     const user = userEvent.setup();
-    render(<SettingsForms values={values} roomTypes={[]} />);
+    render(<SettingsForms values={values} roomTypes={[]} canEditPrices />);
     const cap = screen.getByLabelText("Visiteurs par jour");
     await user.clear(cap);
     await user.type(cap, "0");
@@ -86,5 +86,18 @@ describe("RoomBoard", () => {
   it("is read-only without the room status permission", () => {
     render(<RoomBoard board={board} canChange={false} />);
     expect(screen.queryByLabelText("Statut de la chambre 101")).not.toBeInTheDocument();
+  });
+
+  it("shows prices read-only, with no price inputs, when the role cannot edit them", () => {
+    render(
+      <SettingsForms
+        values={values}
+        roomTypes={[{ id: "t1", name: "Vue mer", basePriceDzd: 9000 }]}
+        canEditPrices={false}
+      />,
+    );
+    expect(screen.getByText(/Seul le propriétaire modifie les tarifs/)).toBeInTheDocument();
+    expect(screen.queryByLabelText("Adulte (DA)")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Capacité du parc", { exact: false })).toBeDefined();
   });
 });
