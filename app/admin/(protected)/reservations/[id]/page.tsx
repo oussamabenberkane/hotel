@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { GuestLinkPanel } from "@/components/admin/GuestLinkPanel";
+import { MarkNotesSeen } from "@/components/admin/GuestNotesPanel";
 import { ReservationActions } from "@/components/admin/ReservationActions";
 import { PageHeader, Panel, StatusBadge } from "@/components/admin/ui";
 import {
@@ -11,6 +13,7 @@ import {
 import { can, requirePagePermission } from "@/lib/authz";
 import { formatLong, nightsBetween } from "@/lib/dates";
 import { formatDA } from "@/lib/format";
+import { linkForReservation } from "@/lib/domain/guest-access";
 import { getReservationDetail } from "@/lib/queries/admin/reservations";
 
 export const metadata = { title: "Réservation" };
@@ -136,6 +139,43 @@ export default async function ReservationPage({ params }: { params: Promise<{ id
                 </p>
               </div>
             ) : null}
+          </Panel>
+
+          {detail.guestNotes.length > 0 ? (
+            <Panel title="Messages du client" description="Écrits depuis son lien « Mon séjour ».">
+              <MarkNotesSeen
+                reservationId={r.id}
+                unread={detail.guestNotes.some((n) => n.unread)}
+              />
+              <ul className="grid gap-3">
+                {detail.guestNotes.map((n) => (
+                  <li
+                    key={n.id}
+                    className={`rounded-xl border px-4 py-3 ${n.unread ? "border-[#e8c97a] bg-[#fff8e5]" : "border-[var(--a-line-soft)]"}`}
+                  >
+                    <p className="break-words whitespace-pre-wrap">{n.note}</p>
+                    <p className="text-ink-muted mt-1 text-sm">
+                      {stamp.format(n.createdAt)}
+                      {n.unread ? " · nouveau" : ""}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            </Panel>
+          ) : null}
+
+          <Panel
+            title="Lien client"
+            description="Pour envoyer le lien à la main (SMS, WhatsApp), surtout sans e-mail."
+          >
+            <GuestLinkPanel
+              kind="reservation"
+              id={r.id}
+              initialUrl={linkForReservation(r)}
+              phone={r.phone}
+              guestName={r.fullName}
+              canHandle={can(user.role, "reservations.handle")}
+            />
           </Panel>
 
           <Panel

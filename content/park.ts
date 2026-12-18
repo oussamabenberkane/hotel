@@ -82,6 +82,13 @@ export const ticketsPage = {
       title: "Demande envoyée",
       body: "Merci ! L’hôtel revient vers vous pour confirmer votre visite. Aucun paiement n’est demandé avant votre arrivée.",
       reference: "Référence",
+      link: {
+        title: "Votre billet",
+        body: "Ce lien personnel affiche l’état de votre demande, puis votre QR code une fois confirmée. Gardez-le : il vous est aussi envoyé par e-mail.",
+        open: "Voir mon billet",
+        copy: "Copier le lien",
+        copied: "Lien copié",
+      },
       newRequest: "Faire une autre demande",
       labels: {
         name: "Nom",

@@ -2,6 +2,8 @@ import { getDb } from "@/lib/db";
 import { reservationEvents, type DayPassRequest, type Reservation } from "@/lib/db/schema";
 import { site } from "@/content/site";
 import { hasEmail } from "@/lib/domain/email";
+import { ensureAccessLink } from "@/lib/domain/guest-access";
+import { accessUrl } from "@/lib/domain/guest-token";
 import { buildMessages } from "@/lib/email/templates";
 import { sendEmail } from "@/lib/email/send";
 
@@ -13,10 +15,14 @@ export type NotifyEvent =
         | "reservation.declined"
         | "reservation.cancelled";
       reservation: Reservation;
+      /** Set when the guest did it themselves through their access link. */
+      byGuest?: boolean;
     }
+  | { type: "reservation.guest_note"; reservation: Reservation; note: string }
   | {
-      type: "day_pass.created" | "day_pass.confirmed" | "day_pass.declined";
+      type: "day_pass.created" | "day_pass.confirmed" | "day_pass.declined" | "day_pass.cancelled";
       dayPass: DayPassRequest;
+      byGuest?: boolean;
     };
 
 export type Notifier = (event: NotifyEvent) => Promise<void>;
@@ -39,13 +45,14 @@ export const notify: Notifier = async (event) => {
     console.info(`[notify] ${event.type} ${reference} (e-mail disabled: no RESEND_API_KEY)`);
     return;
   }
-  const messages = buildMessages(event, {
-    hotelEmail: process.env.NOTIFY_EMAIL?.trim() || site.contact.email,
-    baseUrl: site.url,
-  });
   // Staff-created reservations may have no e-mail: no guest message is built for them (see
   // buildMessages); the filter below is a second guard so "" can never reach Resend.
   const guestEmail = "reservation" in event ? event.reservation.email : event.dayPass.email;
+  const messages = buildMessages(event, {
+    hotelEmail: process.env.NOTIFY_EMAIL?.trim() || site.contact.email,
+    baseUrl: site.url,
+    guestLink: hasEmail(guestEmail) ? await guestLinkFor(event) : null,
+  });
   if (!hasEmail(guestEmail)) {
     console.info(`[notify] ${event.type} ${reference}: guest has no e-mail, message skipped`);
   }
@@ -62,6 +69,31 @@ export const notify: Notifier = async (event) => {
   }
   console.info(`[notify] ${event.type} ${reference} sent (${results.length})`);
 };
+
+/** The guest's access link; rows created before guest links existed get theirs created now. */
+async function guestLinkFor(event: NotifyEvent): Promise<string | null> {
+  try {
+    if ("reservation" in event) {
+      const r = event.reservation;
+      return (
+        accessUrl("reservation", r.accessNonce, site.url) ??
+        (await ensureAccessLink("reservation", r.id)).url
+      );
+    }
+    const d = event.dayPass;
+    return (
+      accessUrl("day_pass", d.accessNonce, site.url) ??
+      (await ensureAccessLink("day_pass", d.id)).url
+    );
+  } catch (error) {
+    // The e-mail still goes out, just without the link.
+    console.error(
+      "[notify] could not build the guest link",
+      error instanceof Error ? error.message : error,
+    );
+    return null;
+  }
+}
 
 /** Keeps a trace of a failed notification on the reservation's audit trail (day passes have none). */
 async function recordFailure(event: NotifyEvent, error: unknown) {

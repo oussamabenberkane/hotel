@@ -3,12 +3,15 @@ import { getDb, type DbOrTx } from "@/lib/db";
 import { dayPassRequests, type DayPassRequest, type DayPassStatus } from "@/lib/db/schema";
 import { safeNotify, type NotifyEvent } from "@/lib/notify";
 import type { DayPassData as DayPassInput } from "@/lib/validation/day-pass";
-import type { Actor } from "./actor";
+import { isGuestActor, staffId, type AnyActor } from "./actor";
 import { DomainError } from "./errors";
+import { canGuestCancelDayPass } from "./guest-rules";
+import { newAccess } from "./guest-token";
 import { fitsDailyCapacity, isInSeason } from "./park";
 import { estimateDayPassTotal } from "./pricing";
 import { nextReference } from "./references";
 import { getSettings } from "./settings";
+import { todayInAlgiers } from "@/lib/dates";
 import { assertDayPassTransition, CAPACITY_COUNTED_STATUSES } from "./state-machine";
 
 /** Confirmed (and used) visitors for a date, optionally leaving one request out. */
@@ -59,6 +62,7 @@ export async function createDayPassRequest(
         message: input.message ?? null,
         estimatedTotalDzd: estimated,
         ipHash,
+        ...newAccess("day_pass", input.visitDate),
       })
       .returning();
     if (!row) throw new Error("Insert returned no row");
@@ -71,6 +75,7 @@ export async function createDayPassRequest(
 const NOTIFY_ON: Partial<Record<DayPassStatus, NotifyEvent["type"]>> = {
   confirmed: "day_pass.confirmed",
   declined: "day_pass.declined",
+  cancelled: "day_pass.cancelled",
 };
 
 /**
@@ -82,7 +87,8 @@ const NOTIFY_ON: Partial<Record<DayPassStatus, NotifyEvent["type"]>> = {
 export async function transitionDayPass(
   id: string,
   to: DayPassStatus,
-  actor: Actor,
+  actor: AnyActor,
+  now: Date = new Date(),
 ): Promise<DayPassRequest> {
   const db = getDb();
   const updated = await db.transaction(async (tx) => {
@@ -93,6 +99,19 @@ export async function transitionDayPass(
       .for("update");
     if (!current) throw new DomainError("NOT_FOUND", "Demande introuvable.");
     assertDayPassTransition(current.status, to);
+
+    // A guest (access link) may only cancel their own pass, before the visit day.
+    if (isGuestActor(actor)) {
+      if (actor.subjectId !== current.id || to !== "cancelled") {
+        throw new DomainError("INVALID_TRANSITION", "Action non autorisée.");
+      }
+      if (!canGuestCancelDayPass(current, todayInAlgiers(now))) {
+        throw new DomainError(
+          "INVALID_TRANSITION",
+          "Ces billets ne peuvent plus être annulés en ligne. Appelez l’hôtel.",
+        );
+      }
+    }
 
     if (to === "confirmed") {
       await tx.execute(
@@ -114,7 +133,11 @@ export async function transitionDayPass(
 
     const [row] = await tx
       .update(dayPassRequests)
-      .set({ status: to, updatedAt: new Date(), handledBy: actor.id })
+      .set({
+        status: to,
+        updatedAt: new Date(),
+        ...(isGuestActor(actor) ? {} : { handledBy: staffId(actor) }),
+      })
       .where(eq(dayPassRequests.id, current.id))
       .returning();
     if (!row) throw new DomainError("NOT_FOUND", "Demande introuvable.");
@@ -122,6 +145,12 @@ export async function transitionDayPass(
   });
 
   const eventType = NOTIFY_ON[to];
-  if (eventType) await safeNotify({ type: eventType, dayPass: updated } as NotifyEvent);
+  if (eventType) {
+    await safeNotify({
+      type: eventType,
+      dayPass: updated,
+      ...(isGuestActor(actor) ? { byGuest: true } : {}),
+    } as NotifyEvent);
+  }
   return updated;
 }

@@ -7,6 +7,7 @@ import { getDb } from "@/lib/db";
 import { dayPassRequests } from "@/lib/db/schema";
 import { createDayPassRequest } from "@/lib/domain/day-passes";
 import { DomainError } from "@/lib/domain/errors";
+import { accessPath, deriveToken } from "@/lib/domain/guest-token";
 import {
   dayPassFieldErrors,
   dayPassSchema,
@@ -25,6 +26,8 @@ export type DayPassRecap = {
   adults: number;
   children: number;
   estimatedTotalDzd: number;
+  /** Relative link to the ticket page (the guest's access link), absent for the bot trap. */
+  ticketPath?: string;
 };
 
 export type DayPassResult =
@@ -72,6 +75,9 @@ export async function submitDayPassRequest(
         adults: created.adults,
         children: created.children,
         estimatedTotalDzd: created.estimatedTotalDzd,
+        ticketPath: created.accessNonce
+          ? accessPath("day_pass", deriveToken("day_pass", created.accessNonce))
+          : undefined,
       },
     };
   } catch (error) {

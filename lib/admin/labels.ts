@@ -87,6 +87,7 @@ const EVENT_LABELS: Record<string, string> = {
   room_type_changed: "Type de chambre modifié",
   early_check_out: "Départ anticipé",
   notification_failed: "E-mail non envoyé",
+  guest_note: "Message du client",
 };
 export function eventLabel(type: string): string {
   return EVENT_LABELS[type] ?? type;

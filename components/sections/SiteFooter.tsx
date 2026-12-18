@@ -49,6 +49,14 @@ export function SiteFooter() {
               </li>
               <li>
                 <Link
+                  href="/sejour"
+                  className="transition-colors duration-200 hover:text-white hover:underline hover:underline-offset-4"
+                >
+                  Mon séjour
+                </Link>
+              </li>
+              <li>
+                <Link
                   href="/billets"
                   className="transition-colors duration-200 hover:text-white hover:underline hover:underline-offset-4"
                 >

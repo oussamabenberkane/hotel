@@ -3,10 +3,16 @@ import { formatDA } from "@/lib/format";
 import { site } from "@/content/site";
 import type { DayPassRequest, Reservation } from "@/lib/db/schema";
 import { hasEmail } from "@/lib/domain/email";
+import { accessUrl } from "@/lib/domain/guest-token";
 import type { NotifyEvent } from "@/lib/notify";
 
 export type EmailMessage = { to: string; subject: string; text: string; html: string };
-export type EmailConfig = { hotelEmail: string; baseUrl: string };
+export type EmailConfig = {
+  hotelEmail: string;
+  baseUrl: string;
+  /** The guest's access link. When omitted it is derived from the row's nonce (if it has one). */
+  guestLink?: string | null;
+};
 
 export function escapeHtml(value: string): string {
   return value
@@ -94,6 +100,11 @@ export function buildMessages(event: NotifyEvent, config: EmailConfig): EmailMes
     const r = (event as Extract<NotifyEvent, { reservation: Reservation }>).reservation;
     const rows = reservationRows(r);
     const name = r.fullName;
+    const href =
+      config.guestLink !== undefined
+        ? config.guestLink
+        : accessUrl("reservation", r.accessNonce, config.baseUrl);
+    const stayLink = href ? { href, label: "Suivre ma réservation" } : undefined;
     switch (event.type) {
       case "reservation.created":
         push(
@@ -115,7 +126,8 @@ export function buildMessages(event: NotifyEvent, config: EmailConfig): EmailMes
               "Nous avons bien reçu votre demande",
               `Bonjour ${name}, votre demande de réservation est enregistrée. Ce n’est pas encore une confirmation.`,
               rows,
-              "L’hôtel revient vers vous rapidement pour confirmer. Le paiement se fait à l’arrivée.",
+              "L’hôtel revient vers vous rapidement pour confirmer. Le paiement se fait à l’arrivée. Ce lien est personnel : il vous permet de suivre votre demande, d’écrire à l’hôtel ou d’annuler.",
+              stayLink,
             ),
           );
         }
@@ -133,7 +145,8 @@ export function buildMessages(event: NotifyEvent, config: EmailConfig): EmailMes
                 ? ([["Total estimé", dzd(r.quotedTotalDzd)]] as Row[])
                 : []),
             ],
-            "Le paiement se fait à l’arrivée. À très bientôt !",
+            "Le paiement se fait à l’arrivée. Retrouvez vos dates, l’adresse et les horaires depuis le lien ci-dessous. À très bientôt !",
+            stayLink,
           ),
         );
         break;
@@ -146,6 +159,7 @@ export function buildMessages(event: NotifyEvent, config: EmailConfig): EmailMes
             `Bonjour ${name}, nous sommes désolés : nous ne pouvons pas accepter cette demande.`,
             rows,
             `Contactez-nous au ${site.contact.phone} pour trouver une autre date ou un autre type de chambre.`,
+            stayLink,
           ),
         );
         break;
@@ -158,6 +172,39 @@ export function buildMessages(event: NotifyEvent, config: EmailConfig): EmailMes
             `Bonjour ${name}, votre réservation a été annulée.`,
             rows,
             `Une question ? Appelez-nous au ${site.contact.phone}.`,
+            stayLink,
+          ),
+        );
+        if ((event as { byGuest?: boolean }).byGuest) {
+          push(
+            config.hotelEmail,
+            `Annulation par le client ${r.reference}`,
+            layout(
+              "Réservation annulée par le client",
+              `${name} (${contactLine(r.phone, r.email)}) a annulé sa réservation depuis son lien.`,
+              rows,
+              "Les chambres éventuellement attribuées sont libérées.",
+              {
+                href: `${config.baseUrl}/admin/reservations/${r.id}`,
+                label: "Ouvrir la réservation",
+              },
+            ),
+          );
+        }
+        break;
+      case "reservation.guest_note":
+        push(
+          config.hotelEmail,
+          `Message du client ${r.reference}`,
+          layout(
+            "Nouveau message d’un client",
+            `${name} (${contactLine(r.phone, r.email)}) écrit à propos de sa réservation.`,
+            [...rows, ["Message", (event as { note: string }).note]],
+            "Le message est aussi visible dans la fiche de la réservation.",
+            {
+              href: `${config.baseUrl}/admin/reservations/${r.id}`,
+              label: "Ouvrir la réservation",
+            },
           ),
         );
         break;
@@ -165,6 +212,11 @@ export function buildMessages(event: NotifyEvent, config: EmailConfig): EmailMes
   } else {
     const d = (event as Extract<NotifyEvent, { dayPass: DayPassRequest }>).dayPass;
     const rows = dayPassRows(d);
+    const dpHref =
+      config.guestLink !== undefined
+        ? config.guestLink
+        : accessUrl("day_pass", d.accessNonce, config.baseUrl);
+    const ticketLink = dpHref ? { href: dpHref, label: "Voir mon billet" } : undefined;
     switch (event.type) {
       case "day_pass.created":
         push(
@@ -185,7 +237,8 @@ export function buildMessages(event: NotifyEvent, config: EmailConfig): EmailMes
             "Nous avons bien reçu votre demande",
             `Bonjour ${d.fullName}, votre demande de billets est enregistrée. Ce n’est pas encore une confirmation.`,
             rows,
-            "L’hôtel revient vers vous pour confirmer. Le paiement se fait sur place.",
+            "L’hôtel revient vers vous pour confirmer. Le paiement se fait sur place. Ce lien est personnel : il affiche l’état de votre demande et votre billet.",
+            ticketLink,
           ),
         );
         break;
@@ -197,7 +250,8 @@ export function buildMessages(event: NotifyEvent, config: EmailConfig): EmailMes
             "Vos billets sont confirmés",
             `Bonjour ${d.fullName}, l’hôtel confirme votre visite du parc.`,
             rows,
-            "Présentez votre référence à l’entrée. Le paiement se fait sur place.",
+            "Présentez le code de votre billet à l’entrée (il reste accessible sans connexion une fois ouvert). Le paiement se fait sur place.",
+            ticketLink,
           ),
         );
         break;
@@ -210,8 +264,35 @@ export function buildMessages(event: NotifyEvent, config: EmailConfig): EmailMes
             `Bonjour ${d.fullName}, nous ne pouvons pas accepter cette demande pour cette date.`,
             rows,
             `Contactez-nous au ${site.contact.phone} pour choisir une autre date.`,
+            ticketLink,
           ),
         );
+        break;
+      case "day_pass.cancelled":
+        pushGuest(
+          d.email,
+          `Billets annulés ${d.reference}`,
+          layout(
+            "Vos billets sont annulés",
+            `Bonjour ${d.fullName}, vos billets pour le parc ont été annulés.`,
+            rows,
+            `Une question ? Appelez-nous au ${site.contact.phone}.`,
+            ticketLink,
+          ),
+        );
+        if ((event as { byGuest?: boolean }).byGuest) {
+          push(
+            config.hotelEmail,
+            `Annulation de billets par le client ${d.reference}`,
+            layout(
+              "Billets annulés par le client",
+              `${d.fullName} (${contactLine(d.phone, d.email)}) a annulé ses billets depuis son lien.`,
+              rows,
+              "Les places sont libérées pour cette date.",
+              { href: `${config.baseUrl}/admin/billets`, label: "Ouvrir les billets" },
+            ),
+          );
+        }
         break;
     }
   }

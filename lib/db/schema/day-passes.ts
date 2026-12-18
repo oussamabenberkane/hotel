@@ -42,6 +42,10 @@ export const dayPassRequests = pgTable(
     estimatedTotalDzd: integer("estimated_total_dzd").notNull(),
     handledBy: text("handled_by").references(() => user.id, { onDelete: "set null" }),
     ipHash: text("ip_hash"),
+    // Guest access link, same model as reservations.
+    accessNonce: text("access_nonce"),
+    accessTokenHash: text("access_token_hash").unique(),
+    accessExpiresAt: timestamp("access_expires_at", { withTimezone: true }),
   },
   (table) => [
     index("day_pass_requests_visit_status_idx").on(table.visitDate, table.status),

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { Button } from "@/components/ui/Button";
+import { CopyButton } from "@/components/ui/CopyButton";
 import { Field } from "@/components/ui/Field";
 import { CheckIcon } from "@/components/ui/icons";
 import { Stepper } from "@/components/ui/Stepper";
@@ -292,9 +293,12 @@ export function DayPassExperience({
             />
           </div>
 
-          <Button type="submit" size="lg" disabled={pending} className="col-span-2 mt-1 w-full">
-            {pending ? form.submitting : form.submit}
-          </Button>
+          {/* Phones: the primary button stays pinned to the bottom of the screen. */}
+          <div className="border-primary-100 sticky bottom-0 z-20 col-span-2 -mx-5 mt-1 border-t bg-white/95 px-5 py-3 backdrop-blur-sm lg:static lg:mx-0 lg:border-0 lg:bg-transparent lg:p-0">
+            <Button type="submit" size="lg" disabled={pending} className="w-full">
+              {pending ? form.submitting : form.submit}
+            </Button>
+          </div>
         </div>
       </form>
     </div>
@@ -339,6 +343,23 @@ function Recap({ recap, onReset }: { recap: DayPassRecap; onReset: () => void })
           {form.success.reference} {recap.reference}
         </span>
       </h2>
+      {recap.ticketPath ? (
+        <div className="bg-primary-50 mt-6 p-4">
+          <p className="text-accent-800 font-semibold">{form.success.link.title}</p>
+          <p className="text-ink-muted mt-1 text-[0.9375rem]">{form.success.link.body}</p>
+          <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
+            <Button href={recap.ticketPath} className="w-full">
+              {form.success.link.open}
+            </Button>
+            <CopyButton
+              text={recap.ticketPath}
+              label={form.success.link.copy}
+              copiedLabel={form.success.link.copied}
+              className="border-accent-800 text-accent-800 hover:bg-accent-800 min-h-11 cursor-pointer border-[1.5px] px-5 py-3 text-[0.9375rem] font-semibold hover:text-white"
+            />
+          </div>
+        </div>
+      ) : null}
       <dl className="divide-sand-200 border-sand-200 mt-3 divide-y border">
         {rows.map(([term, detail]) => (
           <div key={term} className="grid gap-1 px-4 py-3 sm:grid-cols-[9rem_1fr] sm:gap-4">
