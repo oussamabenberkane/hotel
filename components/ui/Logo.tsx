@@ -30,7 +30,6 @@ export function Logo({ tone = "dark" }: { tone?: "dark" | "light" }) {
         alt={site.name}
         width={120}
         height={40}
-        priority
         unoptimized={src.endsWith(".svg")}
         className="h-9 w-auto"
       />
