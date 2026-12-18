@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { ctas, type NavItem } from "@/content/site";
+import { ctas, HOTEL_HOME, type NavItem } from "@/content/site";
 import { Button } from "@/components/ui/Button";
 import { CloseIcon, MenuIcon } from "@/components/ui/icons";
 
@@ -64,7 +64,7 @@ export function MobileMenu({ nav }: { nav: NavItem[] }) {
                   style={{ "--i": index } as CSSProperties}
                 >
                   <a
-                    href={`/${item.href}`}
+                    href={`${HOTEL_HOME}${item.href}`}
                     onClick={() => setOpen(false)}
                     className="font-display hover:text-lime-300 block py-4 text-3xl font-light transition-colors duration-200"
                   >

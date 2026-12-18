@@ -106,6 +106,35 @@ export const nav = [
 
 export type NavItem = { label: string; href: string };
 
+/** Where the hotel site lives. The root page is the hotel/park chooser (see `destinations`). */
+export const HOTEL_HOME = "/hotel";
+
+/** The water park runs as its own site. */
+export const PARK_URL = "https://aquaparc.vercel.app";
+
+/** The two sides of the entry page. The park is a separate site, so its link leaves this one. */
+export const destinations = {
+  title: "Que souhaitez-vous découvrir ?",
+  hotel: {
+    name: "L’hôtel",
+    text: "Dormir face à la Méditerranée. Chambres, restaurant et spa.",
+    cta: "Voir l’hôtel",
+    href: HOTEL_HOME,
+    external: false,
+    image: "/images/hero.webp",
+    imageAlt: "L’hôtel Dreamworld au coucher du soleil, au bord de la mer",
+  },
+  park: {
+    name: "Le parc aquatique",
+    text: "Nager toute la journée. Toboggans, piscine à courant et bassin pour les enfants.",
+    cta: "Aller au parc",
+    href: PARK_URL,
+    external: true,
+    image: "/images/park.webp",
+    imageAlt: "Une famille sur des bouées dans la rivière du parc aquatique, face aux toboggans",
+  },
+} as const;
+
 export const hero = {
   title: "Dormez au bord de la Méditerranée, nagez toute la journée.",
   subline:

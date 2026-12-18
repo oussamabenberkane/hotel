@@ -231,7 +231,48 @@
   }
 }
 
+/* Entry page: one load sequence. The photographs settle, then the type rises, then the title fades in. */
+@keyframes gate-settle {
+  from {
+    transform: scale(1.12);
+    opacity: 0;
+  }
+}
+
+@keyframes gate-rise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 20px, 0);
+  }
+}
+
+@keyframes gate-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@layer components {
+  .gate-settle {
+    animation: gate-settle 2.2s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  .gate-rise {
+    animation: gate-rise 1s cubic-bezier(0.22, 1, 0.36, 1) 0.7s both;
+  }
+
+  .gate-fade {
+    animation: gate-fade 1.2s ease 1s both;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .gate-settle,
+  .gate-rise,
+  .gate-fade {
+    animation: none;
+  }
+
   html {
     scroll-behavior: auto;
   }

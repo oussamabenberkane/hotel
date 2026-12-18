@@ -1,5 +1,6 @@
 import { Button } from "@/components/ui/Button";
 import { Container } from "@/components/ui/Container";
+import { HOTEL_HOME } from "@/content/site";
 
 /** TODO: replace with the hotel's real legal text before launch. */
 export function LegalStub({ title }: { title: string }) {
@@ -11,7 +12,7 @@ export function LegalStub({ title }: { title: string }) {
         de l’établissement.
       </p>
       <div className="mt-10">
-        <Button href="/" variant="secondary">
+        <Button href={HOTEL_HOME} variant="secondary">
           Retour à l’accueil
         </Button>
       </div>

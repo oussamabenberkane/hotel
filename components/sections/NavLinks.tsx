@@ -2,7 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import type { NavItem } from "@/content/site";
+import { HOTEL_HOME, type NavItem } from "@/content/site";
 
 /**
  * Header links. On the home page the link for the section in view is marked
@@ -13,7 +13,7 @@ export function NavLinks({ items }: { items: NavItem[] }) {
   const [active, setActive] = useState<string | null>(null);
 
   useEffect(() => {
-    if (pathname !== "/") return;
+    if (pathname !== HOTEL_HOME) return;
     const targets = items
       .map((item) => document.getElementById(item.href.replace("#", "")))
       .filter((node): node is HTMLElement => node !== null);
@@ -32,7 +32,7 @@ export function NavLinks({ items }: { items: NavItem[] }) {
     return () => observer.disconnect();
   }, [pathname, items]);
 
-  const current = pathname === "/" ? active : null;
+  const current = pathname === HOTEL_HOME ? active : null;
 
   return (
     <ul className="flex items-center gap-8">
@@ -41,7 +41,7 @@ export function NavLinks({ items }: { items: NavItem[] }) {
         return (
           <li key={item.href}>
             <a
-              href={`/${item.href}`}
+              href={`${HOTEL_HOME}${item.href}`}
               aria-current={isActive ? "location" : undefined}
               className={`after:bg-lime-400 relative py-2 text-[0.9375rem] font-medium transition-colors duration-300 after:absolute after:inset-x-0 after:-bottom-0.5 after:h-px after:origin-left after:transition-transform after:duration-500 after:ease-[cubic-bezier(0.22,1,0.36,1)] hover:text-white hover:after:scale-x-100 motion-reduce:after:transition-none ${
                 isActive ? "text-white after:scale-x-100" : "text-mist after:scale-x-0"

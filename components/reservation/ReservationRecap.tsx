@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, type CSSProperties } from "react";
 import { bookingSection, reservationPage } from "@/content/booking";
+import { HOTEL_HOME } from "@/content/site";
 import { Button } from "@/components/ui/Button";
 import type { BookingRecap } from "@/lib/actions/booking";
 import { formatMonth, formatWeekday, parseISO } from "@/lib/dates";
@@ -156,7 +157,7 @@ export function ReservationRecap({ recap, onReset }: { recap: BookingRecap; onRe
 
         <div style={step(8)} className="recap-rise flex flex-wrap items-center gap-3">
           <Button onClick={onReset}>{copy.newRequest}</Button>
-          <Button href="/" variant="ghost">
+          <Button href={HOTEL_HOME} variant="ghost">
             {copy.home}
           </Button>
         </div>

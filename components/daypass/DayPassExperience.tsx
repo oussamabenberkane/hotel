@@ -6,6 +6,7 @@ import { Field } from "@/components/ui/Field";
 import { CheckIcon } from "@/components/ui/icons";
 import { Stepper } from "@/components/ui/Stepper";
 import { park, ticketsPage } from "@/content/park";
+import { HOTEL_HOME } from "@/content/site";
 import { submitDayPassRequest, type DayPassRecap } from "@/lib/actions/day-pass";
 import { formatDay, formatDayMonth } from "@/lib/dates";
 import { estimateDayPassTotal, type DayPassPrices } from "@/lib/domain/pricing";
@@ -144,7 +145,7 @@ export function DayPassExperience({
           )}
         </p>
         <div className="mt-8">
-          <Button href="/" variant="secondary">
+          <Button href={HOTEL_HOME} variant="secondary">
             {copy.back}
           </Button>
         </div>

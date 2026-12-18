@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ctas, site } from "@/content/site";
+import { ctas, HOTEL_HOME, site } from "@/content/site";
 import { getNav } from "@/lib/nav";
 import { Button } from "@/components/ui/Button";
 import { Container } from "@/components/ui/Container";
@@ -17,7 +17,7 @@ export function SiteHeader() {
   return (
     <HeaderFrame>
       <Container className="flex h-12 items-center justify-between gap-4 transition-[height] duration-300 group-data-[scrolled=false]:h-16 xl:group-data-[scrolled=false]:h-[4.5rem]">
-        <Link href="/" aria-label={`${site.name}, retour à l’accueil`} className="shrink-0">
+        <Link href={HOTEL_HOME} aria-label={`${site.name}, retour à l’accueil`} className="shrink-0">
           <span className="block origin-left transition-transform duration-300 group-data-[scrolled=true]:scale-[0.85]">
             <Logo tone="light" />
           </span>
