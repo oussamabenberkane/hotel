@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// A signed-in receptionist calling owner-only server actions directly (no UI involved).
+// A session with a former role calling server actions directly (no UI involved).
 const domain = vi.hoisted(() => ({
   settings: { updateSetting: vi.fn(), isSettingKey: () => true },
   inventory: {
@@ -11,11 +11,7 @@ const domain = vi.hoisted(() => ({
     setRoomStatus: vi.fn(),
   },
   users: {
-    createReceptionist: vi.fn(),
-    resetStaffPassword: vi.fn(),
     setUserActive: vi.fn(),
-    generateTemporaryPassword: () => "x",
-    newStaffSchema: { omit: () => ({ parse: (v: unknown) => v }) },
   },
 }));
 vi.mock("@/lib/domain/settings", () => domain.settings);
@@ -34,16 +30,12 @@ import {
   updateRoomTypeAction,
 } from "@/lib/actions/admin/inventory";
 import { updateSettingAction } from "@/lib/actions/admin/settings";
-import {
-  createReceptionistAction,
-  resetPasswordAction,
-  setUserActiveAction,
-} from "@/lib/actions/admin/users";
+import { setUserActiveAction } from "@/lib/actions/admin/users";
 
 const uuid = "11111111-1111-4111-8111-111111111111";
 beforeEach(() => vi.clearAllMocks());
 
-describe("receptionist is refused by every owner-only action", () => {
+describe("a former receptionist is refused by every action", () => {
   it.each([
     ["updateSettingAction", () => updateSettingAction({ key: "park.daily_capacity", value: 10 })],
     [
@@ -51,8 +43,6 @@ describe("receptionist is refused by every owner-only action", () => {
       () =>
         updateSettingAction({ key: "daypass.prices", value: { adult: 1, child: 1, family: 1 } }),
     ],
-    ["createReceptionistAction", () => createReceptionistAction({ name: "Abc", email: "a@b.dz" })],
-    ["resetPasswordAction", () => resetPasswordAction({ userId: "u1" })],
     ["setUserActiveAction", () => setUserActiveAction({ userId: "u1", isActive: false })],
     ["updateRoomTypeAction", () => updateRoomTypeAction({ id: uuid, patch: { basePriceDzd: 1 } })],
     [
@@ -60,6 +50,7 @@ describe("receptionist is refused by every owner-only action", () => {
       () => createRoomTypeAction({ slug: "a", name: "Ab", maxGuests: 2, basePriceDzd: 1 }),
     ],
     ["createRoomAction", () => createRoomAction({ roomTypeId: uuid, number: "9", floor: 1 })],
+    ["setRoomStatusAction", () => setRoomStatusAction({ roomId: uuid, status: "cleaning" })],
     ["updateRoomAction", () => updateRoomAction({ id: uuid, patch: { isActive: false } })],
   ])("%s → FORBIDDEN and the domain is not called", async (_n, run) => {
     await expect(run()).resolves.toMatchObject({ ok: false, code: "FORBIDDEN" });
@@ -67,12 +58,5 @@ describe("receptionist is refused by every owner-only action", () => {
       for (const fn of Object.values(group))
         if (vi.isMockFunction(fn)) expect(fn).not.toHaveBeenCalled();
     }
-  });
-
-  it("room status stays allowed (receptionist permission)", async () => {
-    domain.inventory.setRoomStatus.mockResolvedValue({ id: uuid, status: "cleaning" });
-    await expect(setRoomStatusAction({ roomId: uuid, status: "cleaning" })).resolves.toMatchObject({
-      ok: true,
-    });
   });
 });

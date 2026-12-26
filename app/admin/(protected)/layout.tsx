@@ -3,6 +3,7 @@ import { AdminShell } from "@/components/admin/AdminShell";
 import { getDb } from "@/lib/db";
 import { dayPassRequests, reservations } from "@/lib/db/schema";
 import { eq, sql } from "drizzle-orm";
+import { isAiDemoEnabled } from "@/lib/ai/config";
 import { getSessionUser } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -31,6 +32,7 @@ export default async function ProtectedLayout({ children }: { children: React.Re
   return (
     <AdminShell
       user={user}
+      ai={isAiDemoEnabled()}
       counts={{ pendingReservations: res?.n ?? 0, pendingDayPasses: pass?.n ?? 0 }}
     >
       {children}

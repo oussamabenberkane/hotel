@@ -93,7 +93,7 @@ export default async function ReservationsPage({
             className={`rounded-full border px-3.5 py-1.5 text-sm font-semibold transition-colors ${
               tab === t.value
                 ? "border-accent-800 bg-accent-800 text-white"
-                : "text-accent-800 hover:border-primary-500 border-[#b9ccd1] bg-white"
+                : "text-accent-800 hover:border-primary-500 border-[#cfdde4] bg-white"
             }`}
           >
             {t.label}
@@ -236,7 +236,7 @@ export default async function ReservationsPage({
                     <td className="whitespace-nowrap">
                       <Link
                         href={`/admin/reservations/${r.id}`}
-                        className="text-primary-700 font-semibold hover:underline"
+                        className="a-mono text-primary-700 text-[0.8125rem] font-semibold hover:underline"
                       >
                         {r.reference}
                       </Link>

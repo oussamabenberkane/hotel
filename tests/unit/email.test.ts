@@ -143,7 +143,7 @@ describe("guests without an e-mail (stored as an empty string)", () => {
     ["reservation.confirmed"],
     ["reservation.declined"],
     ["reservation.cancelled"],
-  ] as const)("%s builds no message for \"\" or whitespace", (type) => {
+  ] as const)('%s builds no message for "" or whitespace', (type) => {
     expect(buildMessages({ type, reservation: noEmail }, config)).toEqual([]);
     expect(buildMessages({ type, reservation: blank }, config)).toEqual([]);
   });

@@ -19,7 +19,7 @@ function resolveSiteUrl(): string {
   if (explicit) return explicit.replace(/\/+$/, "");
   const vercel = process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim();
   if (vercel) return `https://${vercel.replace(/^https?:\/\//, "").replace(/\/+$/, "")}`;
-  return "http://localhost:3000";
+  return "http://localhost:3001";
 }
 
 // VERIFY: approximate Melbou coordinates, replace with the hotel's exact position.
@@ -27,10 +27,10 @@ const latitude = 36.6406;
 const longitude = 5.3569;
 
 export const site = {
-  name: "Aquahotel",
+  name: "Dreamworld",
   locale: "fr-FR",
   url: resolveSiteUrl(),
-  title: "Aquahotel – Hôtel et parc aquatique à Melbou, Béjaïa",
+  title: "Dreamworld – Hôtel et parc aquatique à Melbou, Béjaïa",
   description:
     "Hôtel avec parc aquatique à Melbou, sur la côte de Béjaïa. Demandez votre réservation en ligne ou vos billets pour la journée : l’hôtel confirme, vous payez à l’arrivée.",
   contact: {
@@ -105,6 +105,35 @@ export const nav = [
 ] as const;
 
 export type NavItem = { label: string; href: string };
+
+/** Where the hotel site lives. The root page is the hotel/park chooser (see `destinations`). */
+export const HOTEL_HOME = "/hotel";
+
+/** The water park runs as its own site. */
+export const PARK_URL = "https://aquaparc.vercel.app";
+
+/** The two sides of the entry page. The park is a separate site, so its link leaves this one. */
+export const destinations = {
+  title: "Que souhaitez-vous découvrir ?",
+  hotel: {
+    name: "L’hôtel",
+    text: "Dormir face à la Méditerranée. Chambres, restaurant et spa.",
+    cta: "Voir l’hôtel",
+    href: HOTEL_HOME,
+    external: false,
+    image: "/images/hero.webp",
+    imageAlt: "L’hôtel Dreamworld au coucher du soleil, au bord de la mer",
+  },
+  park: {
+    name: "Le parc aquatique",
+    text: "Nager toute la journée. Toboggans, piscine à courant et bassin pour les enfants.",
+    cta: "Aller au parc",
+    href: PARK_URL,
+    external: true,
+    image: "/images/park.webp",
+    imageAlt: "Une famille sur des bouées dans la rivière du parc aquatique, face aux toboggans",
+  },
+} as const;
 
 export const hero = {
   title: "Dormez au bord de la Méditerranée, nagez toute la journée.",

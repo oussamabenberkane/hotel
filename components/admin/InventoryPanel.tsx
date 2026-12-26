@@ -115,7 +115,7 @@ function TypeCard({ type }: { type: InventoryRoomType }) {
           {type.rooms.length === 0 ? (
             <p className="text-ink-muted text-sm">Aucune chambre pour ce type.</p>
           ) : (
-            <ul className="divide-y divide-[var(--a-line-soft)] rounded-[3px] border border-[var(--a-line)]">
+            <ul className="divide-y divide-[var(--a-line-soft)] rounded-xl border border-[var(--a-line)]">
               {type.rooms.map((room) => (
                 <li key={room.id} className="flex items-center justify-between gap-2 px-3 py-2">
                   <span className={room.isActive ? "" : "text-ink-muted"}>

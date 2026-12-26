@@ -41,7 +41,7 @@ export const ticketsPage = {
   meta: {
     title: "Demander des billets journée",
     description:
-      "Demandez vos billets journée pour le parc aquatique d’Aquahotel à Melbou. L’hôtel confirme, vous payez à l’arrivée.",
+      "Demandez vos billets journée pour le parc aquatique de Dreamworld à Melbou. L’hôtel confirme, vous payez à l’arrivée.",
   },
   title: "Billets parc aquatique",
   intro:

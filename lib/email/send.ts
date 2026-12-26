@@ -7,7 +7,8 @@ export async function sendEmail(
   apiKey: string,
   from: string,
 ): Promise<void> {
-  if (!hasEmail(message.to)) throw new Error("No recipient: refusing to call Resend with an empty address");
+  if (!hasEmail(message.to))
+    throw new Error("No recipient: refusing to call Resend with an empty address");
   const response = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },

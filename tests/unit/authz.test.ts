@@ -17,20 +17,23 @@ import {
 
 const user = (role: UserRole) => ({ id: `u-${role}`, email: `${role}@x.test`, name: role, role });
 
-/** The permission matrix of the spec, written out independently of PERMISSIONS. */
-const EXPECTED: Record<Permission, { owner: boolean; receptionist: boolean }> = {
-  "reservations.view": { owner: true, receptionist: true },
-  "reservations.handle": { owner: true, receptionist: true },
-  "reservations.notes": { owner: true, receptionist: true },
-  "daypasses.view": { owner: true, receptionist: true },
-  "daypasses.handle": { owner: true, receptionist: true },
-  "rooms.status": { owner: true, receptionist: true },
-  "rooms.edit": { owner: true, receptionist: false },
-  "roomTypes.edit": { owner: true, receptionist: false },
-  "prices.edit": { owner: true, receptionist: false },
-  "settings.edit": { owner: true, receptionist: false },
-  "users.manage": { owner: true, receptionist: false },
-};
+/** The owner is the only role: they can do everything, the former roles nothing. */
+const EXPECTED: Permission[] = [
+  "reservations.view",
+  "reservations.handle",
+  "reservations.notes",
+  "daypasses.view",
+  "daypasses.handle",
+  "rooms.status",
+  "rooms.edit",
+  "roomTypes.edit",
+  "prices.edit",
+  "settings.edit",
+  "users.manage",
+  "finances.manage",
+  "ai.view",
+];
+const FORMER = ["admin", "receptionist"] as const;
 
 beforeEach(() => {
   session.current = null;
@@ -38,18 +41,12 @@ beforeEach(() => {
 
 describe("permission matrix", () => {
   it("lists exactly the expected permissions", () => {
-    expect(Object.keys(PERMISSIONS).sort()).toEqual(Object.keys(EXPECTED).sort());
+    expect(Object.keys(PERMISSIONS).sort()).toEqual([...EXPECTED].sort());
   });
-  for (const [permission, roles] of Object.entries(EXPECTED) as [
-    Permission,
-    { owner: boolean; receptionist: boolean },
-  ][]) {
-    for (const role of ["owner", "receptionist"] as const) {
-      it(`${role} ${roles[role] ? "can" : "cannot"} ${permission}`, () => {
-        expect(can(role, permission)).toBe(roles[role]);
-      });
-    }
-  }
+  it.each(EXPECTED)("%s: the owner only", (permission) => {
+    expect(can("owner", permission)).toBe(true);
+    for (const role of FORMER) expect(can(role, permission)).toBe(false);
+  });
 });
 
 describe("authorize", () => {
@@ -70,7 +67,7 @@ describe("authorize", () => {
     }
   });
   it("returns the user when the role matches", () => {
-    expect(authorize(user("owner"), ["owner", "receptionist"]).role).toBe("owner");
+    expect(authorize(user("owner"), ["owner"]).role).toBe("owner");
   });
 });
 
@@ -88,53 +85,37 @@ describe("requireRole", () => {
     session.current = user("receptionist");
     await expect(requireRole("owner")).rejects.toMatchObject({ code: "FORBIDDEN" });
   });
-  it("lets a receptionist through staff checks", async () => {
-    session.current = user("receptionist");
-    await expect(requireRole("owner", "receptionist")).resolves.toMatchObject({
-      role: "receptionist",
-    });
-  });
 });
 
 describe("requirePermission", () => {
-  for (const [permission, roles] of Object.entries(EXPECTED) as [
-    Permission,
-    { owner: boolean; receptionist: boolean },
-  ][]) {
-    for (const role of ["owner", "receptionist"] as const) {
-      it(`${role} → ${permission} ${roles[role] ? "allowed" : "FORBIDDEN"}`, async () => {
+  it.each(EXPECTED)(
+    "%s: allowed for the owner, FORBIDDEN for a former role",
+    async (permission) => {
+      session.current = user("owner");
+      await expect(requirePermission(permission)).resolves.toMatchObject({ role: "owner" });
+      for (const role of FORMER) {
         session.current = user(role);
-        const result = requirePermission(permission);
-        if (roles[role]) await expect(result).resolves.toMatchObject({ role });
-        else await expect(result).rejects.toMatchObject({ code: "FORBIDDEN" });
-      });
-    }
-  }
+        await expect(requirePermission(permission)).rejects.toMatchObject({ code: "FORBIDDEN" });
+      }
+    },
+  );
 });
 
 describe("temporary password (mustChangePassword)", () => {
   const temp = (role: UserRole) => ({ ...user(role), mustChangePassword: true });
 
-  it("requireRole refuses a user who must change their password, for every role and permission", async () => {
-    for (const role of ["owner", "receptionist"] as const) {
-      session.current = temp(role);
-      await expect(requireRole("owner", "receptionist")).rejects.toMatchObject({
+  it("refuses an owner who must change their password, for every permission", async () => {
+    session.current = temp("owner");
+    await expect(requireRole("owner")).rejects.toMatchObject({ code: "PASSWORD_CHANGE_REQUIRED" });
+    for (const permission of EXPECTED) {
+      await expect(requirePermission(permission)).rejects.toMatchObject({
         code: "PASSWORD_CHANGE_REQUIRED",
       });
-      for (const permission of Object.keys(PERMISSIONS) as Permission[]) {
-        await expect(requirePermission(permission)).rejects.toMatchObject({
-          code: expect.stringMatching(/PASSWORD_CHANGE_REQUIRED|FORBIDDEN/),
-        });
-      }
     }
-    session.current = temp("owner");
-    await expect(requirePermission("settings.edit")).rejects.toMatchObject({
-      code: "PASSWORD_CHANGE_REQUIRED",
-    });
   });
 
   it("requireSignedIn (password change, sign-out) lets them through, but not a visitor", async () => {
-    session.current = temp("receptionist");
+    session.current = temp("owner");
     await expect(requireSignedIn()).resolves.toMatchObject({ mustChangePassword: true });
     session.current = null;
     await expect(requireSignedIn()).rejects.toMatchObject({ code: "UNAUTHENTICATED" });

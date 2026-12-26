@@ -12,7 +12,7 @@ export default async function InventoryPage() {
     <>
       <PageHeader
         title="Types et chambres"
-        description="Les prix se règlent dans « Réglages et tarifs ». Rien n’est supprimé : on désactive."
+        description="Les prix se règlent dans « Réglages et tarifs » (propriétaire). Rien n’est supprimé : on désactive."
       />
       <InventoryPanel types={types} />
     </>

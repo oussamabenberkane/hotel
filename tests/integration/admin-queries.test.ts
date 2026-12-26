@@ -312,37 +312,14 @@ describe("admin domain + queries (database)", { skip: !hasTestDatabase }, () => 
     ).toBe(true);
   });
 
-  it("creates a receptionist, resets the password and ends sessions; owners cannot be reset", async () => {
-    const { createReceptionist, resetStaffPassword, generateTemporaryPassword, setUserActive } =
-      await import("@/lib/domain/users");
-    const { getDb } = await import("@/lib/db");
-    const { user, account } = await import("@/lib/db/schema");
-    const pw = generateTemporaryPassword();
-    expect(pw).toHaveLength(16);
-    expect(generateTemporaryPassword()).not.toBe(pw);
-    const created = await createReceptionist(
-      { name: "Recep Test", email: "recep@test.local", password: pw },
-      owner,
-    );
-    const before = (await getDb().select().from(account).where(eq(account.userId, created.id)))[0]
-      ?.password;
-    const next = await resetStaffPassword(created.id, owner);
-    const after = (await getDb().select().from(account).where(eq(account.userId, created.id)))[0]
-      ?.password;
-    expect(next).toHaveLength(16);
-    expect(after).not.toBe(before);
-    await expect(resetStaffPassword(owner.id, owner)).rejects.toMatchObject({
+  it("keeps former staff accounts closed and never closes the last owner", async () => {
+    const { setUserActive } = await import("@/lib/domain/users");
+    const former = await makeActor("receptionist");
+    await expect(setUserActive(former.id, true, owner)).rejects.toMatchObject({
       code: "INVALID_INPUT",
     });
-    await expect(
-      resetStaffPassword(created.id, { id: created.id, role: "receptionist" }),
-    ).rejects.toMatchObject({ code: "INVALID_INPUT" });
     await expect(setUserActive(owner.id, false, owner)).rejects.toMatchObject({
       code: "INVALID_INPUT",
-    }); // last owner
-    await setUserActive(created.id, false, owner);
-    expect((await getDb().select().from(user).where(eq(user.id, created.id)))[0]?.isActive).toBe(
-      false,
-    );
+    });
   });
 });

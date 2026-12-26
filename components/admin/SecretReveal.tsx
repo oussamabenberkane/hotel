@@ -20,7 +20,7 @@ export function SecretReveal({
     <Dialog open={secret !== null} title={title} onClose={() => undefined}>
       <p className="text-ink-muted mt-2">{intro}</p>
       <p
-        className="mt-4 rounded-[3px] border border-[#b9ccd1] bg-[#f6fafa] px-4 py-3 text-center font-mono text-xl font-semibold tracking-wide select-all"
+        className="mt-4 rounded-xl border border-[#cfdde4] bg-[#f6fafa] px-4 py-3 text-center font-mono text-xl font-semibold tracking-wide select-all"
         data-testid="temporary-password"
       >
         {secret}

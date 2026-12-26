@@ -12,6 +12,12 @@ import { Stays } from "@/components/sections/Stays";
 import { LandingShell } from "@/components/motion/LandingShell";
 import { getCatalog } from "@/lib/data/catalog";
 import { hotelJsonLd } from "@/lib/seo";
+import type { Metadata } from "next";
+
+export const metadata: Metadata = {
+  alternates: { canonical: "/hotel" },
+  openGraph: { url: "/hotel" },
+};
 
 /** Static page, refreshed every 5 minutes and on demand (catalog tag) so DB-backed rooms and prices stay current. */
 export const revalidate = 300;
@@ -23,7 +29,10 @@ export default async function HomePage() {
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify(hotelJsonLd(catalog.rooms.length, catalog.hours)).replace(/</g, "\\u003c"),
+          __html: JSON.stringify(hotelJsonLd(catalog.rooms.length, catalog.hours)).replace(
+            /</g,
+            "\\u003c",
+          ),
         }}
       />
       <LandingShell>

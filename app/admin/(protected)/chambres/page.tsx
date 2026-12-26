@@ -41,7 +41,8 @@ export default async function RoomsPage() {
       {board.total === 0 ? (
         <Panel>
           <EmptyState title="Aucune chambre active">
-            Les chambres se créent depuis « Types et chambres » (réservé au propriétaire).
+            Les chambres se créent depuis « Types et chambres » (réservé au propriétaire et aux
+            administrateurs).
           </EmptyState>
         </Panel>
       ) : (

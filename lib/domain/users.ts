@@ -14,7 +14,7 @@ import { MIN_PASSWORD_LENGTH } from "./password-rules";
 // No 0/O/1/l/I: the password is read out or typed from a screen.
 const PASSWORD_ALPHABET = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
-/** A random temporary password (16 characters, ~93 bits), shown once to the owner. */
+/** A random temporary password (16 characters, ~93 bits), printed once by npm run owner:reset. */
 export function generateTemporaryPassword(length = 16): string {
   return Array.from({ length }, () => PASSWORD_ALPHABET[randomInt(PASSWORD_ALPHABET.length)]).join(
     "",
@@ -35,16 +35,11 @@ export const newStaffSchema = z.object({
 export type NewStaffInput = z.input<typeof newStaffSchema>;
 
 /**
- * Creates a staff account with a credential (email + password). Public sign-up
- * is disabled in Better Auth, so this goes through its internal adapter.
- * Authorization is the caller's job: only an owner may call it (see
- * lib/actions/admin/users.ts); the seed script calls it for the first owner.
+ * Creates an owner account with a credential (email + password). Public sign-up is disabled in
+ * Better Auth, so this goes through its internal adapter. Only the seed calls it: there is no
+ * account creation in the app.
  */
-async function createStaffUser(
-  input: NewStaffInput,
-  role: UserRole,
-  options: { mustChangePassword: boolean },
-) {
+async function createOwnerUser(input: NewStaffInput) {
   const data = newStaffSchema.parse(input);
   const db = getDb();
   const [existing] = await db.select({ id: user.id }).from(user).where(eq(user.email, data.email));
@@ -57,9 +52,9 @@ async function createStaffUser(
       email: data.email,
       name: data.name,
       emailVerified: true,
-      role,
+      role: "owner" satisfies UserRole,
       isActive: true,
-      mustChangePassword: options.mustChangePassword,
+      mustChangePassword: false,
     },
     { method: "admin" },
   );
@@ -69,13 +64,7 @@ async function createStaffUser(
     accountId: created.id,
     password: hash,
   });
-  return { id: created.id, email: data.email, name: data.name, role };
-}
-
-export function createReceptionist(input: NewStaffInput, actor: Actor) {
-  if (actor.role !== "owner") throw new DomainError("INVALID_INPUT", "Réservé au propriétaire.");
-  // The owner passes the password on (generated, shown once): it is temporary by definition.
-  return createStaffUser(input, "receptionist", { mustChangePassword: true });
+  return { id: created.id, email: data.email, name: data.name };
 }
 
 /** Seed only: the first owner, who chose their own password (so no forced change). Idempotent: an existing account is kept (password untouched) and made owner. */
@@ -90,7 +79,7 @@ export async function ensureOwner(input: NewStaffInput) {
       .where(eq(user.id, existing.id));
     return { id: existing.id, created: false };
   }
-  const created = await createStaffUser(input, "owner", { mustChangePassword: false });
+  const created = await createOwnerUser(input);
   return { id: created.id, created: true };
 }
 
@@ -101,7 +90,13 @@ export async function setUserActive(userId: string, isActive: boolean, actor: Ac
   await db.transaction(async (tx) => {
     const [target] = await tx.select().from(user).where(eq(user.id, userId)).for("update");
     if (!target) throw new DomainError("NOT_FOUND", "Compte introuvable.");
-    if (!isActive && target.role === "owner") {
+    if (target.role !== "owner") {
+      throw new DomainError(
+        "INVALID_INPUT",
+        "Cet ancien compte employé reste fermé : seul le propriétaire se connecte.",
+      );
+    }
+    if (!isActive) {
       const others = await tx
         .select({ id: user.id })
         .from(user)
@@ -120,27 +115,9 @@ export async function setUserActive(userId: string, isActive: boolean, actor: Ac
 }
 
 /**
- * Owner only: sets a new temporary password on a receptionist account and ends its
- * open sessions. Returns the password: the caller shows it once, it is never stored in clear.
- * Owner accounts are not reset from here.
- */
-export async function resetStaffPassword(userId: string, actor: Actor): Promise<string> {
-  if (actor.role !== "owner") throw new DomainError("INVALID_INPUT", "Réservé au propriétaire.");
-  const [target] = await getDb().select().from(user).where(eq(user.id, userId));
-  if (!target) throw new DomainError("NOT_FOUND", "Compte introuvable.");
-  if (target.role === "owner") {
-    throw new DomainError(
-      "INVALID_INPUT",
-      "Le mot de passe d’un propriétaire se change depuis son propre compte.",
-    );
-  }
-  return setTemporaryPassword(userId);
-}
-
-/**
  * Replaces the account's password with a generated temporary one, forces a change at the next
  * sign-in and ends every open session. Returns the password: callers show it once. No authorization
- * here: resetStaffPassword (owner, receptionists only) and scripts/reset-owner.ts call it.
+ * here: only scripts/reset-owner.ts calls it, through resetOwnerPassword.
  */
 export async function setTemporaryPassword(userId: string): Promise<string> {
   const password = generateTemporaryPassword();
@@ -152,6 +129,12 @@ export async function setTemporaryPassword(userId: string): Promise<string> {
     .where(eq(user.id, userId));
   await ctx.internalAdapter.deleteUserSessions(userId);
   return password;
+}
+
+/** Demo data only: puts the test owner back on its documented password. */
+export async function setOwnerPassword(userId: string, password: string): Promise<void> {
+  const ctx = await getAuth().$context;
+  await ctx.internalAdapter.updatePassword(userId, await ctx.password.hash(password));
 }
 
 /** CLI recovery for a locked-out owner (npm run owner:reset). The account must exist and be an owner. */
@@ -177,7 +160,10 @@ export async function changeOwnPassword(
   headers: Headers,
 ): Promise<void> {
   if (newPassword === currentPassword) {
-    throw new DomainError("INVALID_INPUT", "Le nouveau mot de passe doit être différent de l’actuel.");
+    throw new DomainError(
+      "INVALID_INPUT",
+      "Le nouveau mot de passe doit être différent de l’actuel.",
+    );
   }
   if (newPassword.length < MIN_PASSWORD_LENGTH || newPassword.length > 128) {
     throw new DomainError(

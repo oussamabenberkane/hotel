@@ -26,7 +26,9 @@ if (process.env.SKIP_MIGRATIONS === "1") {
 
 const url = process.env.DATABASE_URL_UNPOOLED;
 if (!url) {
-  console.error("migrate-on-deploy: DATABASE_URL_UNPOOLED is not set; refusing to build without migrating.");
+  console.error(
+    "migrate-on-deploy: DATABASE_URL_UNPOOLED is not set; refusing to build without migrating.",
+  );
   process.exit(1);
 }
 

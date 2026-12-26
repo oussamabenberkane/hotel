@@ -24,7 +24,7 @@ function createAuth() {
         rateLimit: schema.rateLimit,
       },
     }),
-    // Staff only: accounts are created by the seed (owner) or by an owner (receptionists).
+    // Owner only: the account is created by the seed. There is no sign-up and no staff account.
     emailAndPassword: {
       enabled: true,
       disableSignUp: true,
@@ -34,6 +34,7 @@ function createAuth() {
     },
     user: {
       additionalFields: {
+        // Least privilege: a row created without a role gets a former value that cannot sign in.
         role: { type: "string", required: false, defaultValue: "receptionist", input: false },
         isActive: { type: "boolean", required: false, defaultValue: true, input: false },
         mustChangePassword: {

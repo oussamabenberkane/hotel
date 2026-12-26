@@ -1,6 +1,6 @@
-# Aquahotel
+# Dreamworld
 
-Site public d’Aquahotel (hôtel + parc aquatique, Melbou, Béjaïa). Une seule base de code Next.js qui accueillera plus tard l’app client et l’admin.
+Site public de Dreamworld (hôtel + parc aquatique, Melbou, Béjaïa). Une seule base de code Next.js qui accueillera plus tard l’app client et l’admin.
 
 **Stack :** Next.js (App Router) · TypeScript strict · Tailwind CSS v4 · Neon (Postgres) · Drizzle ORM · Zod · Vercel.
 
@@ -10,7 +10,7 @@ Site public d’Aquahotel (hôtel + parc aquatique, Melbou, Béjaïa). Une seule
 npm install
 cp .env.example .env.local   # puis renseigner DATABASE_URL
 npm run db:migrate           # applique la migration sur Neon
-npm run dev                  # http://localhost:3000
+npm run dev                  # http://localhost:3001
 ```
 
 La page s’affiche sans base de données ; seul l’envoi du formulaire de réservation en a besoin.
@@ -33,7 +33,7 @@ La page s’affiche sans base de données ; seul l’envoi du formulaire de rés
 ```
 app/(site)/     accueil, /billets (demande de billets), /mentions-legales, /confidentialite
 app/(guest)/    app client : /sejour (recherche), /sejour/[token], /billet/[token] (voir GUEST.md)
-app/admin/      réservé à l’admin (vide)
+app/admin/      espace propriétaire et centre IA
 components/ui/        briques (Button, ImageSlot, Logo, Stepper…)
 components/sections/  sections de la page
 content/        tout le texte et les données (typés, prêts à passer en base)
@@ -46,7 +46,7 @@ drizzle/        migrations versionnées
 
 ## Changer le logo, les photos, les contenus
 
-- **Logo :** déposer `logo.svg` (ou `.png` / `.webp`) dans `public/brand/`. Sans fichier, le mot-symbole texte « Aquahotel » s’affiche. Le seul fichier concerné est `components/ui/Logo.tsx`.
+- **Logo :** déposer `logo.svg` (ou `.png` / `.webp`) dans `public/brand/`. Sans fichier, le mot-symbole texte « Dreamworld » s’affiche. Le seul fichier concerné est `components/ui/Logo.tsx`.
 - **Photos :** mettre l’image dans `public/images/…` et renseigner son chemin dans `content/` (`image` pour les chambres et services, `src` pour la galerie), ou passer `src` à `<ImageSlot />` pour le hero, le parc et la carte. Les ratios sont fixes : rien ne bouge à l’arrivée des photos.
 - **Faits de l’hôtel (adresse, téléphone, e-mail, coordonnées, horaires, réseaux, tarifs, équipements du parc) :** uniquement `content/site.ts`, valeurs à confirmer marquées `// VERIFY`. `npm run build` échoue tant qu’elles contiennent « example » ou « 00 00 00 » (`scripts/check-site.mjs`). Les autres textes sont dans `content/*.ts`.
 - **Avis :** `content/reviews.ts`. Les avis d’exemple portent `sample: true` et un badge « Avis d’exemple » visible ; remplacer le tableau par de vrais avis (sans `sample`) ou le vider pour masquer la section (et son lien de menu). Les avis d’exemple ne s’affichent jamais en production sauf `SHOW_SAMPLE_REVIEWS=true`.
@@ -84,7 +84,7 @@ erDiagram
   user ||--o{ reservations : handled_by
   user ||--o{ day_pass_requests : handled_by
   user { text id PK
-    enum role "owner | receptionist"
+    enum role "owner (admin et receptionist : anciens comptes fermés)"
     bool is_active }
   room_types { uuid id PK
     text slug UK
@@ -139,18 +139,13 @@ Billets journée : `pending → confirmed | declined | cancelled`, `confirmed �
 
 ### Permissions
 
-| Action                                                                                          | Propriétaire | Réceptionniste |
-| ----------------------------------------------------------------------------------------------- | :----------: | :------------: |
-| Voir et traiter réservations et billets (confirmer, refuser, annuler, chambres, arrivée/départ) |      ✅      |       ✅       |
-| Changer le statut d’une chambre, ajouter une note interne                                       |      ✅      |       ✅       |
-| Types de chambres, chambres, tarifs, réglages                                                   |      ✅      |       ❌       |
-| Créer / désactiver des comptes                                                                  |      ✅      |       ❌       |
+Un seul rôle se connecte : le **propriétaire**, qui peut tout faire. Les employés n’ont pas de compte ; le centre IA (`/admin/ia`, démonstration simulée, voir ADMIN.md) montre leur travail au propriétaire.
 
 Rien n’est supprimé définitivement : on annule ou on désactive. `proxy.ts` ne fait que rediriger vers la connexion. Les vraies vérifications sont dans chaque server action via `requireRole()` / `requirePermission()` (`lib/authz.ts`, matrice dans `PERMISSIONS`), qui relit la session en base et refuse les comptes désactivés. Actions : `lib/actions/admin/`.
 
-### Créer une réceptionniste
+### Comptes
 
-Connecté en propriétaire, appeler `createReceptionistAction({ name, email, password })` (`lib/actions/admin/users.ts`; mot de passe de 12 caractères minimum). L’interface arrive avec le prompt 03. L’inscription publique est désactivée dans Better Auth. Désactiver un compte : `setUserActiveAction` (ses sessions sont fermées).
+Le compte propriétaire est créé par `npm run db:seed`. L’inscription publique est désactivée et aucun compte ne se crée depuis l’application. Les anciens comptes employés sont fermés par la migration `0009_single_owner`.
 
 ### Tests
 

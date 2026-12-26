@@ -6,28 +6,28 @@ const counts = { pendingReservations: 3, pendingDayPasses: 0 };
 const links = () => screen.getAllByRole("link").map((a) => a.getAttribute("href"));
 
 describe("SidebarNav permission gating", () => {
-  it("owner sees settings, room types and team", () => {
+  it("the owner sees every section, the AI centre included", () => {
     render(<SidebarNav role="owner" counts={counts} />);
     expect(links()).toEqual(
-      expect.arrayContaining(["/admin/parametres", "/admin/equipe", "/admin/types-de-chambre"]),
+      expect.arrayContaining([
+        "/admin/ia",
+        "/admin/ia/alertes",
+        "/admin/equipe",
+        "/admin/parametres",
+        "/admin/finances",
+      ]),
     );
   });
 
-  it("receptionist sees desk entries only", () => {
+  it("hides the AI centre when the showcase is off", () => {
+    render(<SidebarNav role="owner" counts={counts} ai={false} />);
+    expect(links().filter((href) => href?.startsWith("/admin/ia"))).toEqual([]);
+    expect(links()).toContain("/admin/equipe");
+  });
+
+  it("a former role sees nothing it could open", () => {
     render(<SidebarNav role="receptionist" counts={counts} />);
-    const hrefs = links();
-    expect(hrefs).toEqual(
-      expect.arrayContaining([
-        "/admin",
-        "/admin/reservations",
-        "/admin/chambres",
-        "/admin/billets",
-      ]),
-    );
-    expect(hrefs).not.toContain("/admin/parametres");
-    expect(hrefs).not.toContain("/admin/equipe");
-    expect(hrefs).not.toContain("/admin/types-de-chambre");
-    expect(screen.queryByText("Direction")).not.toBeInTheDocument();
+    expect(links()).toEqual(["/admin"]);
   });
 
   it("shows the pending count and marks the current page", () => {

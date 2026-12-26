@@ -13,15 +13,13 @@ test.describe.configure({ mode: "serial" });
 test.skip(!ownerEmail || !ownerPassword, "E2E_OWNER_EMAIL / E2E_OWNER_PASSWORD not set");
 
 let reference = "";
-let receptionistEmail = "";
-let receptionistPassword = "";
 
 test.describe("admin UI (desktop)", () => {
   test.use({ viewport: { width: 1366, height: 820 } });
 
   test("owner logs in and sees the whole navigation", async ({ page }) => {
     await loginAs(page, ownerEmail!, ownerPassword!);
-    await expect(page.getByRole("heading", { name: "Tableau de bord" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /^Bonjour/ })).toBeVisible();
     for (const name of [
       "Réservations",
       "Chambres",
@@ -110,46 +108,14 @@ test.describe("admin UI (desktop)", () => {
     await expect(page.getByText("Refusée").first()).toBeVisible();
   });
 
-  test("owner creates a receptionist and sees the temporary password once", async ({ page }) => {
-    await loginAs(page, ownerEmail!, ownerPassword!);
-    await page.goto("/admin/equipe");
-    receptionistEmail = `recep-${run}@test.local`;
-    await page.getByLabel("Nom", { exact: true }).fill(`Recep ${run}`);
-    await page.getByLabel("E-mail de connexion").fill(receptionistEmail);
-    await page.getByRole("button", { name: "Créer le compte" }).click();
-    const secret = page.getByTestId("temporary-password");
-    await expect(secret).toBeVisible();
-    receptionistPassword = (await secret.innerText()).trim();
-    expect(receptionistPassword).toHaveLength(16);
-    await page.getByRole("button", { name: "J’ai noté le mot de passe" }).click();
-    await expect(page.getByTestId("temporary-password")).toHaveCount(0);
-    await page.reload();
-    await expect(page.getByText(receptionistEmail)).toBeVisible();
-    await expect(page.getByText(receptionistPassword)).toHaveCount(0);
-  });
-
-  test("receptionist can work reservations but is blocked from settings and users", async ({
+  test("the owner sees the team and the closed accounts, and cannot create a login", async ({
     page,
   }) => {
-    test.skip(!receptionistPassword, "receptionist was not created");
-    await loginAs(page, receptionistEmail, receptionistPassword);
-    const nav = page.getByRole("navigation", { name: "Navigation principale" });
-    await expect(nav.getByRole("link", { name: /^Réservations/ })).toBeVisible();
-    await expect(nav.getByRole("link", { name: /^Chambres/ })).toBeVisible();
-    for (const name of ["Réglages et tarifs", "Équipe", "Types et chambres"]) {
-      await expect(nav.getByRole("link", { name: new RegExp(`^${name}`) })).toHaveCount(0);
-    }
-    for (const path of ["/admin/parametres", "/admin/equipe", "/admin/types-de-chambre"]) {
-      await page.goto(path);
-      await expect(page).toHaveURL(/\/admin\/acces-refuse$/);
-      await expect(
-        page.getByRole("heading", { name: "Accès réservé au propriétaire" }),
-      ).toBeVisible();
-    }
-    // The desk side still works.
-    await page.goto("/admin/chambres");
-    await expect(page.getByRole("heading", { name: "Chambres", level: 1 })).toBeVisible();
-    await expect(page.getByRole("link", { name: "Gérer les chambres" })).toHaveCount(0);
+    await loginAs(page, ownerEmail!, ownerPassword!);
+    await page.goto("/admin/equipe");
+    await expect(page.getByRole("heading", { name: "La journée de chacun" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Accès à cet espace" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Créer le compte" })).toHaveCount(0);
   });
 
   test("tablet width keeps the app usable (icon rail)", async ({ page }) => {

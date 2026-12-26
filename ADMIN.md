@@ -1,45 +1,56 @@
-# Espace équipe (/admin)
+# Espace propriétaire (/admin)
 
 French only, desktop first (1280 px and up), usable down to 768 px (the sidebar becomes an icon rail).
-Every action is checked on the server (`requirePermission` in `lib/authz.ts`); the UI only hides what a
-role cannot do.
+There is one role, the **owner**, and one kind of login. Every action is checked on the server
+(`requirePermission` in `lib/authz.ts`).
 
 ## Routes
 
-| Route                          | Who                 | What                                                                                   |
-| ------------------------------ | ------------------- | -------------------------------------------------------------------------------------- |
-| `/admin/login`                 | everyone            | Sign in (no public sign-up)                                                            |
-| `/admin`                       | owner, receptionist | Dashboard: arrivals, departures, in-house, pending counts, rooms by status, park level |
-| `/admin/reservations`          | owner, receptionist | Inbox: status tabs, filters, search, sort, pagination                                  |
-| `/admin/reservations/nouvelle` | owner, receptionist | Phone booking or walk-in (e-mail optional; pending, confirmed or checked in)           |
-| `/admin/reservations/[id]`     | owner, receptionist | Detail, history, confirm / decline / cancel / check in / check out / no-show, rooms    |
-| `/admin/chambres`              | owner, receptionist | Room board by floor; change room status                                                |
-| `/admin/billets`               | owner, receptionist | Day passes: capacity per day, confirm / decline / cancel / mark used                   |
-| `/admin/billets/valider`       | owner, receptionist | Validate a ticket at the park entrance: type the reference or scan the QR code         |
-| `/admin/compte`                | owner, receptionist | Change your own password                                                               |
-| `/admin/parametres`            | owner               | Park capacity, season, hours, check-in/out times, day-pass and room prices, audit log  |
-| `/admin/types-de-chambre`      | owner               | Edit room types, add / deactivate rooms                                                |
-| `/admin/equipe`                | owner               | Create receptionists, deactivate / reactivate, reset password                          |
-| `/admin/acces-refuse`          | -                   | Where a receptionist lands on an owner-only page                                       |
-| any other `/admin/...`         | signed in           | Staff 404 inside the shell                                                             |
+| Route                          | Who       | What                                                                                            |
+| ------------------------------ | --------- | ----------------------------------------------------------------------------------------------- |
+| `/admin/login`                 | everyone  | Sign in (no public sign-up)                                                                     |
+| `/admin`                       | owner     | Dashboard: arrivals, departures, in-house, pending counts, rooms by status, park level          |
+| `/admin/reservations`          | owner     | Inbox: status tabs, filters, search, sort, pagination                                           |
+| `/admin/reservations/nouvelle` | owner     | Phone booking or walk-in (e-mail optional; pending, confirmed or checked in)                    |
+| `/admin/reservations/[id]`     | owner     | Detail, history, confirm / decline / cancel / check in / check out / no-show, rooms             |
+| `/admin/chambres`              | owner     | Room board by floor; change room status                                                         |
+| `/admin/billets`               | owner     | Day passes: capacity per day, confirm / decline / cancel / mark used                            |
+| `/admin/billets/valider`       | owner     | Validate a ticket at the park entrance: type the reference or scan the QR code                  |
+| `/admin/compte`                | owner     | Change your own password                                                                        |
+| `/admin/parametres`            | owner     | Park capacity, season, hours, check-in/out times, day-pass and room prices, audit log           |
+| `/admin/types-de-chambre`      | owner     | Edit room types, add / deactivate rooms                                                         |
+| `/admin/equipe`                | owner     | Each employee’s day, score and allowed zones (AI demo); who can sign in; closed former accounts |
+| `/admin/ia`                    | owner     | AI demo: live WebGL plan, alerts, camera feed, lifeguard cover, suggested actions               |
+| `/admin/ia/alertes`            | owner     | AI demo: alert history and detail                                                               |
+| `/admin/ia/assistant`          | owner     | AI demo: questions with prepared answers                                                        |
+| `/admin/ia/previsions`         | owner     | AI demo: seven-day visitors, occupancy and staff to plan                                        |
+| `/admin/ia/conseils`           | owner     | AI demo: prices, cleaning order, maintenance, guest reviews                                     |
+| `/admin/acces-refuse`          | -         | Where a session without the right role lands                                                    |
+| any other `/admin/...`         | signed in | Staff 404 inside the shell                                                                      |
 
 ## Roles
 
-- **owner**: everything.
-- **receptionist**: reservations, day passes, room status, internal notes. Not users, prices, settings, room types or room data.
+Only the owner signs in. Employees have no account: the AI centre shows their work to the owner.
+The former `admin` and `receptionist` values stay in the database enum only so old accounts keep their name in the
+reservation history. Migration `0009_single_owner` closes those accounts and ends their sessions; they cannot be
+reopened. The permission table lives in `lib/permissions.ts`. Nothing is ever hard-deleted: decline, cancel or deactivate.
 
-The permission table lives in `lib/permissions.ts`. Nothing is ever hard-deleted: decline, cancel or deactivate.
-Irreversible changes (decline, cancel, no-show, early check-out, deactivating an account) ask for confirmation.
+## AI centre (showcase)
 
-## Create the first owner and the first receptionist
+Everything under `/admin/ia`, the briefing on the dashboard and the employee boards on `/admin/equipe` is **simulated**:
+no AI model, no camera, no connection to the park app. Each screen says so. `AI_DEMO="false"` hides it all.
 
-1. First owner (once per database): `SEED_OWNER_EMAIL=... SEED_OWNER_PASSWORD=... npm run db:seed` (password: 12 characters or more).
-   Remove both variables afterwards.
-2. Sign in at `/admin/login` as the owner, open **Équipe**, fill in name and e-mail, **Créer le compte**.
-3. A temporary password is shown **once**. Pass it on to the receptionist. At first sign-in they are sent to
-   `/admin/mot-de-passe` and cannot reach anything else until they choose their own password (enforced server-side
-   in `requireRole`, not only in the UI). Lost it? **Nouveau mot de passe** on their row generates another one
-   (open sessions are closed, a change is required again).
+- `lib/ai/engine.ts`: the simulation. Zone breaches, missing lifeguards and coverage follow real rules on the simulated
+  positions; the hazards (fight, child in trouble, smoke...) are scripted in `lib/ai/incidents.ts`.
+- `lib/ai/cast.ts` (employees, allowed zones), `lib/ai/site-plan.ts` (zones), `lib/ai/advice.ts` (figures),
+  `lib/ai/assistant.ts` (keyword answers).
+- `components/admin/ai/scene.ts`: the plan, three.js. `components/admin/charts/`: the charts, WebGL 2 with an SVG fallback.
+- **Presenting**: press **Shift + P** on any page (or **Présenter** in « En direct ») to open the panel that triggers each event.
+
+## Create the first owner
+
+Once per database: `SEED_OWNER_EMAIL=... SEED_OWNER_PASSWORD=... npm run db:seed` (password: 12 characters or more).
+Remove both variables afterwards, then sign in at `/admin/login`.
 
 ## Owner locked out: `npm run owner:reset`
 
@@ -65,7 +76,7 @@ landing, in the FAQ and in the structured data come from the same settings; only
 
 ## Local data and tests
 
-- `npm run db:demo` fills a LOCAL database with sample reservations, day passes and a receptionist (refuses non-local URLs).
+- `npm run db:demo` fills a LOCAL database with sample reservations, day passes, payments and the test owner (refuses non-local URLs).
 - `npm run test:components` (jsdom), `npm run test:unit`, `npm run test:integration` (needs `DATABASE_URL_TEST`, a throwaway database whose name contains "test").
 - E2E on a local database: `npm run build`, then
   `BETTER_AUTH_URL=http://localhost:3100 E2E_OWNER_EMAIL=... E2E_OWNER_PASSWORD=... npx playwright test tests/e2e/admin-ui.spec.ts`.

@@ -6,6 +6,7 @@ import { getAuth } from "@/lib/auth";
 import { requireSignedIn } from "@/lib/authz";
 import { getSessionUser } from "@/lib/session";
 import { headers } from "next/headers";
+import { AdminBrand } from "@/components/admin/Brand";
 
 export const metadata: Metadata = { title: "Nouveau mot de passe" };
 export const dynamic = "force-dynamic";
@@ -28,15 +29,18 @@ export default async function ChangeTemporaryPasswordPage() {
   if (!user.mustChangePassword) redirect("/admin");
   return (
     <ToastProvider>
-      <main className="admin mx-auto grid min-h-svh max-w-md content-center px-5 py-12">
-        <h1 className="font-display text-accent-800 text-3xl font-medium">
+      <main className="mx-auto grid min-h-svh max-w-md content-center px-5 py-12">
+        <div className="mb-8">
+          <AdminBrand tone="dark" />
+        </div>
+        <h1 className="font-display text-accent-800 text-[1.75rem] leading-tight font-bold tracking-[-0.02em]">
           Choisissez votre mot de passe
         </h1>
         <p className="text-ink-muted mt-2">
           Bonjour {user.name}. Votre mot de passe actuel est temporaire : remplacez-le pour accéder
           à l’espace équipe.
         </p>
-        <div className="shadow-float mt-8 bg-white p-6">
+        <div className="a-panel a-raised mt-8 p-6 sm:p-7">
           <AccountForm forced />
         </div>
         <form action={signOut} className="mt-4">
