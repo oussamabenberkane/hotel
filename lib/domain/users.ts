@@ -36,8 +36,8 @@ export type NewStaffInput = z.input<typeof newStaffSchema>;
 
 /**
  * Creates an owner account with a credential (email + password). Public sign-up is disabled in
- * Better Auth, so this goes through its internal adapter. Only the seed calls it: there is no
- * account creation in the app.
+ * Better Auth, so this goes through its internal adapter. Only the seed and the test sign-in call
+ * it: there is no account creation in the app.
  */
 async function createOwnerUser(input: NewStaffInput) {
   const data = newStaffSchema.parse(input);
@@ -81,6 +81,32 @@ export async function ensureOwner(input: NewStaffInput) {
   }
   const created = await createOwnerUser(input);
   return { id: created.id, created: true };
+}
+
+/**
+ * The one-click test owner (lib/demo-accounts.ts): creates the account when it is missing and
+ * keeps it usable (owner, active, no forced password change). With `resetPassword` the
+ * password is put back to the known one. Authorization is the caller's job.
+ */
+export async function ensureDemoAccount(
+  input: NewStaffInput,
+  options: { resetPassword?: boolean } = {},
+) {
+  const data = newStaffSchema.parse(input);
+  const db = getDb();
+  const [existing] = await db.select({ id: user.id }).from(user).where(eq(user.email, data.email));
+  if (!existing) {
+    await createOwnerUser(data);
+    return;
+  }
+  await db
+    .update(user)
+    .set({ role: "owner", isActive: true, mustChangePassword: false, updatedAt: new Date() })
+    .where(eq(user.id, existing.id));
+  if (options.resetPassword) {
+    const ctx = await getAuth().$context;
+    await ctx.internalAdapter.updatePassword(existing.id, await ctx.password.hash(data.password));
+  }
 }
 
 /** Deactivates / reactivates an account (accounts are never deleted). The last active owner cannot be deactivated. */
