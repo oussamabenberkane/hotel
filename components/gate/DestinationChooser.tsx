@@ -48,10 +48,8 @@ function Side({ data, priority }: { data: Destination; priority?: boolean }) {
         <h2 className="font-display text-foam text-[2.75rem] leading-[0.98] font-light tracking-[-0.03em] text-balance sm:text-6xl lg:text-[clamp(3.5rem,6vw,6.5rem)]">
           {data.name}
         </h2>
-        <p className="text-foam/90 max-w-[34ch] text-base leading-relaxed sm:text-lg">
-          {data.text}
-        </p>
-        <span className="border-foam/60 text-foam group-hover/side:text-accent-900 group-focus-visible/side:text-accent-900 mt-3 inline-flex min-h-12 items-center gap-2.5 border bg-white/[0.06] px-6 text-base font-semibold backdrop-blur-sm transition-colors duration-300 group-hover/side:border-lime-400 group-hover/side:bg-lime-400 group-focus-visible/side:border-lime-400 group-focus-visible/side:bg-lime-400 motion-reduce:transition-none">
+        <p className="text-foam/90 max-w-[34ch] text-base leading-relaxed sm:text-lg">{data.text}</p>
+        <span className="border-foam/60 text-foam group-hover/side:bg-lime-400 group-hover/side:border-lime-400 group-hover/side:text-accent-900 group-focus-visible/side:bg-lime-400 group-focus-visible/side:border-lime-400 group-focus-visible/side:text-accent-900 mt-3 inline-flex min-h-12 items-center gap-2.5 border bg-white/[0.06] px-6 text-base font-semibold backdrop-blur-sm transition-colors duration-300 motion-reduce:transition-none">
           {data.cta}
           {data.external ? (
             <>

@@ -7,15 +7,12 @@ import { demoSignInAction } from "@/lib/actions/admin/demo-login";
 import type { DemoAccount } from "@/lib/demo-accounts";
 
 /**
- * One-click sign-in with the test owner account. Only rendered when the server offers it
- * (development, or DEMO_LOGIN=true): the password never reaches the browser.
+ * One-click sign-in with the test owner account. The password never reaches the browser.
  */
-export function DemoSignIn({ account }: { account: DemoAccount | null }) {
+export function DemoSignIn({ account }: { account: DemoAccount }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
-
-  if (!account) return null;
 
   function signIn() {
     setError(null);

@@ -19,6 +19,9 @@ There is one role, the **owner**, and one kind of login. Every action is checked
 | `/admin/compte`                | owner     | Change your own password                                                                        |
 | `/admin/parametres`            | owner     | Park capacity, season, hours, check-in/out times, day-pass and room prices, audit log           |
 | `/admin/types-de-chambre`      | owner     | Edit room types, add / deactivate rooms                                                         |
+| `/admin/finances`              | owner     | Net result of the month, 12-month cash flow, receipts by method, expenses by category           |
+| `/admin/finances/journal`      | owner     | Ledger of payments and expenses; add an expense, void a line (kept, struck through)             |
+| `/admin/finances/a-encaisser`  | owner     | Confirmed stays and tickets not paid in full; record a payment                                  |
 | `/admin/equipe`                | owner     | Each employee’s day, score and allowed zones (AI demo); who can sign in; closed former accounts |
 | `/admin/ia`                    | owner     | AI demo: live WebGL plan, alerts, camera feed, lifeguard cover, suggested actions               |
 | `/admin/ia/alertes`            | owner     | AI demo: alert history and detail                                                               |
@@ -78,7 +81,11 @@ landing, in the FAQ and in the structured data come from the same settings; only
 
 ## Local data and tests
 
-- `npm run db:demo` fills a LOCAL database with sample reservations, day passes, payments and the test owner (refuses non-local URLs).
+- `npm run db:demo` fills a LOCAL database with a complete demo hotel (a remote one only through `scripts/seed-demo-on-deploy.mjs`):
+  the test owner plus closed accounts of former employees, guests in house, arrivals and departures today, requests in every
+  status with guest messages, a busy park day, 12 months of payments and expenses and room statuses. Dates are relative to
+  today. Safe to re-run: it first EMPTIES reservations, day passes, payments, expenses and blocked dates (room types, rooms,
+  settings and accounts are kept), opens the park all year and sets its capacity to 400. It prints guest links at the end.
 - `npm run test:components` (jsdom), `npm run test:unit`, `npm run test:integration` (needs `DATABASE_URL_TEST`, a throwaway database whose name contains "test").
 - E2E on a local database: `npm run build`, then
   `BETTER_AUTH_URL=http://localhost:3100 E2E_OWNER_EMAIL=... E2E_OWNER_PASSWORD=... npx playwright test tests/e2e/admin-ui.spec.ts`.

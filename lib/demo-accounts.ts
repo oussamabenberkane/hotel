@@ -1,31 +1,26 @@
 /**
- * Test account behind the one-click button on the login page: the owner, the only role.
- *
- * Off by default: offered only in development, or where DEMO_LOGIN="true" is set (a preview deploy,
- * say). Never set it on a database holding real accounts: anyone who can open the login page could
- * then sign in as the owner. `npm run db:demo` creates the account (local database only); the
- * credentials can be overridden with DEMO_OWNER_EMAIL / DEMO_OWNER_PASSWORD.
+ * Test account behind the one-click button on the login page: the owner, the only role. The sign-in
+ * action creates it on first use (see demoSignInAction); `npm run db:demo` does too, with sample data.
+ * Anyone who can open the login page can use it: remove the button before the app holds real data.
  */
 export type DemoAccount = { name: string; description: string; email: string };
 
-export function isDemoLoginEnabled(): boolean {
-  return process.env.DEMO_LOGIN === "true" || process.env.NODE_ENV === "development";
-}
+const CREDENTIALS = {
+  name: "Propriétaire",
+  email: "owner@aqua.local",
+  password: "OwnerPass-12345",
+} as const;
 
 /** Server only: includes the password. */
 export function getDemoCredentials() {
-  return {
-    email: (process.env.DEMO_OWNER_EMAIL?.trim() || "owner@aqua.local").toLowerCase(),
-    password: process.env.DEMO_OWNER_PASSWORD || "OwnerPass-12345",
-  };
+  return CREDENTIALS;
 }
 
-/** What the login page may show: never the password. Null when the feature is off. */
-export function getDemoAccount(): DemoAccount | null {
-  if (!isDemoLoginEnabled()) return null;
+/** What the login page shows: never the password. */
+export function getDemoAccount(): DemoAccount {
   return {
-    name: "Propriétaire",
+    name: CREDENTIALS.name,
     description: "Tout l’espace : hôtel, finances et centre IA.",
-    email: getDemoCredentials().email,
+    email: CREDENTIALS.email,
   };
 }
