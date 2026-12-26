@@ -1,23 +1,34 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import type { LiveWorker, Sim } from "@/lib/ai/engine";
-import type { Incident } from "@/lib/ai/incidents";
+import { HDRLoader } from "three/addons/loaders/HDRLoader.js";
+import type { Guest, LiveWorker, Sim } from "@/lib/ai/engine";
+import { SCRIPTED, type Incident, type ScriptedKind } from "@/lib/ai/incidents";
+import { POOL_IDS, ZONE_LIST, ZONES, type PoolId, type Vec, type ZoneId } from "@/lib/ai/site-plan";
+import { makeDanger, type Danger, type Stage } from "./three/dangers";
+import { Rain } from "./three/effects";
+import { Lapse } from "./three/lapses";
 import {
-  route,
-  ZONE_LIST,
-  ZONES,
-  type PoolId,
-  type Rect,
-  type Vec,
-  type ZoneId,
-} from "@/lib/ai/site-plan";
+  Crowd,
+  disposePeople,
+  hash,
+  Human,
+  loadPeople,
+  type Dress,
+  type Look,
+  type Wardrobe,
+} from "./three/people";
+import { BONES, CLIPS, JOINT, JOINT_COUNT, type ClipName, type Pose } from "./three/pose";
+import { FLOOR, loadGround, poolAt, POOL_DEPTH, RIVER, Site, TOWER, WATER } from "./three/site";
+import { Water } from "./three/water";
 
 /**
- * The live view: the hotel and the park as a plaster scale model, drawn with WebGL. It only reads
- * the simulation (lib/ai/engine.ts); every fact it shows also exists as text next to the canvas.
+ * The live view: the hotel and the park in relief, drawn with WebGL. It only reads the simulation
+ * (lib/ai/engine.ts); every fact it shows also exists as text next to the canvas. The model, the
+ * people and the staged dangers live in ./three; this class moves them and holds the cameras.
  */
 
 export type ViewSide = "tout" | "hotel" | "parc";
+/** What the camera's analysis follows, in CSS pixels of the feed. */
 export type Tracked = {
   id: string;
   label: string;
@@ -26,176 +37,349 @@ export type Tracked = {
   y: number;
   w: number;
   h: number;
+  /** Pairs of points, one per bone; absent for objects. */
+  bones?: number[];
 };
 
-const C = {
-  day: "#dfe9ed",
-  night: "#0d2c3b",
-  ground: "#eef2f1",
-  stone: "#f8f4ec",
-  wall: "#ffffff",
-  roof: "#f4f7f8",
-  floor: "#dde7eb",
-  deck: "#f1e9da",
-  sand: "#ecdfc4",
-  grass: "#cfddcd",
-  leaf: "#8fb296",
-  navy: "#0a3a52",
-  teal: "#0a86ab",
-  coral: "#ff5a36",
-  amber: "#e0910a",
-} as const;
+const C = { teal: "#0fa3cf", coral: "#ff5a36", amber: "#f2a516" } as const;
 
 const VIEWS: Record<ViewSide, { target: Vec; half: Vec }> = {
-  tout: { target: { x: 0, z: -4 }, half: { x: 61, z: 31 } },
-  hotel: { target: { x: -37, z: -4 }, half: { x: 25, z: 25 } },
-  parc: { target: { x: 25, z: -2 }, half: { x: 37, z: 28 } },
+  tout: { target: { x: 0, z: -2 }, half: { x: 60, z: 31 } },
+  hotel: { target: { x: -37, z: -3 }, half: { x: 25, z: 25 } },
+  parc: { target: { x: 25, z: -2 }, half: { x: 36, z: 27 } },
 };
 
-const WATER_VERTEX = /* glsl */ `
-  varying vec2 vPos;
+/** Pixel ratio, shadow size and share of frames for the feed; the scene steps down when slow. */
+const QUALITY = [
+  { ratio: 1.75, shadow: 2048, feed: 1 },
+  { ratio: 1.35, shadow: 2048, feed: 2 },
+  { ratio: 1, shadow: 1024, feed: 2 },
+  { ratio: 0.75, shadow: 1024, feed: 3 },
+] as const;
+
+const OUTFITS: Record<string, Look> = {
+  "maitre-nageur": { avatar: "Sports_Male_04", top: "#ffc61a", bottom: "#d22a1f" },
+  securite: { avatar: "Security_Male_01", top: "#3c4a58", bottom: "#1c2329" },
+  technicien: { avatar: "Male_Adult_01", top: "#2b5f8c", bottom: "#24364a" },
+  entretien: { avatar: "Male_Adult_01", top: "#4f8f6b", bottom: "#38424a" },
+  etage: { avatar: "Medical_Female_01", top: "#7fb3c4", bottom: "#f4f1ea" },
+  cuisine: { avatar: "Male_Adult_01", top: "#ffffff", bottom: "#2a2f33" },
+  salle: { avatar: "Male_Adult_01", top: "#f4f1ea", bottom: "#22282d" },
+  reception: { avatar: "Medical_Female_01", top: "#23395b", bottom: "#23395b" },
+  caisse: { avatar: "Male_Adult_01", top: "#1286a8", bottom: "#2c3742" },
+  spa: { avatar: "Medical_Female_01", top: "#e6ddcf", bottom: "#e6ddcf" },
+  direction: { avatar: "Female_Adult_06", top: "#2d4a66", bottom: "#e9dfcf" },
+};
+const HERS: Record<string, Look> = {
+  "maitre-nageur": { avatar: "Sports_Female_01_guard", top: "#ffc61a", bottom: "#d22a1f" },
+  salle: { avatar: "Medical_Female_01", top: "#f4f1ea", bottom: "#22282d" },
+};
+const WOMEN = ["ines", "karima", "rania"];
+
+/** Which reinforcement this is, from 1; 0 for the usual team. */
+const extraNumber = (w: LiveWorker) => (w.extra ? Number(w.def.id.split("-")[1]) : 0);
+
+type Staff = {
+  human: Human;
+  ring: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>;
+  stride: number;
+  x: number;
+  z: number;
+  /** 0 to 1: how far the person has moved from the simulation's spot to their part in a rescue. */
+  part: number;
+  /** Steps aside when a danger is staged at their post: share done, and distance. */
+  aside: number;
+  gap: number;
+  /** Things carried by this person only. */
+  gear: THREE.Mesh<THREE.BufferGeometry, THREE.Material>[];
+};
+type Walker = {
+  key: number;
+  dress: Dress;
+  path: Vec[];
+  x: number;
+  z: number;
+  heading: number;
+  stride: number;
+};
+type Running = {
+  kind: Incident["kind"];
+  /** Every drill numbers its alerts from one: the drill itself tells two of them apart. */
+  drill: Sim["drill"];
+  danger: Danger | null;
+  since: number;
+  helped: number | null;
+  mark: Marker;
+};
+
+const FEED_FRAGMENT = /* glsl */ `
+  uniform sampler2D uImage;
+  uniform float uTime, uNight;
+  uniform vec2 uSize;
+  varying vec2 vUv;
+  float grain(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233)) + uTime * 3.1) * 43758.5453); }
   void main() {
-    vec4 world = modelMatrix * vec4(position, 1.0);
-    vPos = world.xz;
-    gl_Position = projectionMatrix * viewMatrix * world;
-  }
-`;
-/** Moving caustic lines: two drifting cell patterns, the light sits where their edges meet. */
-const WATER_FRAGMENT = /* glsl */ `
-  uniform float uTime;
-  uniform float uNight;
-  uniform float uScale;
-  uniform vec3 uDeep;
-  uniform vec3 uLight;
-  varying vec2 vPos;
-  vec2 cell(vec2 p) {
-    return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)))) * 43758.5453);
-  }
-  float edges(vec2 p) {
-    vec2 i = floor(p);
-    vec2 f = fract(p);
-    float a = 8.0;
-    float b = 8.0;
-    for (int y = -1; y <= 1; y++) {
-      for (int x = -1; x <= 1; x++) {
-        vec2 g = vec2(float(x), float(y));
-        vec2 o = 0.5 + 0.42 * sin(uTime * 0.7 + 6.2831 * cell(i + g));
-        float d = length(g + o - f);
-        if (d < a) { b = a; a = d; } else if (d < b) { b = d; }
-      }
-    }
-    return 1.0 - smoothstep(0.0, 0.22, b - a);
-  }
-  void main() {
-    float light = edges(vPos * uScale) * 0.6 + edges(vPos * uScale * 0.55 + 3.7) * 0.4;
-    vec3 color = mix(uDeep, uLight, 0.18 + light * 0.62);
-    color = mix(color, color * vec3(0.34, 0.52, 0.66), uNight);
+    // A cheap lens: soft corners, a little colour fringe, sensor noise and faint lines.
+    vec2 c = vUv - 0.5;
+    float d = dot(c, c);
+    vec3 color;
+    color.r = texture2D(uImage, vUv + c * d * 0.012).r;
+    color.g = texture2D(uImage, vUv).g;
+    color.b = texture2D(uImage, vUv - c * d * 0.012).b;
+    // The scene arrives in linear light: same tones as the main view, then the camera's own look.
+    color = linearToOutputTexel(vec4(toneMapping(color), 1.0)).rgb;
+    float grey = dot(color, vec3(0.3, 0.59, 0.11));
+    color = mix(color, vec3(grey), 0.3);
+    color = mix(color, vec3(grey) * vec3(0.72, 1.0, 0.86) * 1.5, uNight * 0.8);
+    color = (color - 0.5) * 1.08 + 0.5;
+    color += (grain(floor(vUv * uSize)) - 0.5) * mix(0.055, 0.1, uNight);
+    color *= 0.975 + 0.025 * sin(vUv.y * uSize.y * 2.2);
+    color *= 1.0 - d * 0.75;
     gl_FragColor = vec4(color, 1.0);
-    #include <colorspace_fragment>
   }
 `;
 
-const MAX_PEOPLE = 460;
+/** Rings on the ground around an alert. */
+class Marker {
+  readonly group = new THREE.Group();
+  private readonly rings: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>[];
 
-type Figure = { root: THREE.Object3D; height: number };
-type Prop = {
-  group: THREE.Group;
-  figures: Figure[];
-  update: (t: number, incident: Incident) => void;
-};
-type WorkerMesh = {
-  group: THREE.Group;
-  body: THREE.MeshStandardMaterial;
-  ring: THREE.MeshBasicMaterial;
-  ringMesh: THREE.Mesh;
-};
+  constructor(private readonly still: boolean) {
+    this.rings = [0, 1].map(() => {
+      const mesh = new THREE.Mesh(
+        new THREE.RingGeometry(0.9, 1, 56),
+        new THREE.MeshBasicMaterial({
+          color: C.coral,
+          transparent: true,
+          depthTest: false,
+          depthWrite: false,
+          toneMapped: false,
+        }),
+      );
+      mesh.rotation.x = -Math.PI / 2;
+      mesh.renderOrder = 9;
+      this.group.add(mesh);
+      return mesh;
+    });
+  }
+
+  update(t: number, x: number, y: number, z: number) {
+    this.group.position.set(x, y + 0.15, z);
+    this.rings.forEach((mesh, i) => {
+      const p = this.still ? 0.5 : (t * 0.45 + i / 2) % 1;
+      mesh.scale.setScalar(1.1 + p * 1.5);
+      mesh.material.opacity = this.still ? 0.8 : (1 - p) * 0.95;
+    });
+  }
+
+  dispose() {
+    this.group.removeFromParent();
+    for (const r of this.rings) {
+      r.geometry.dispose();
+      r.material.dispose();
+    }
+  }
+}
+
+/** Shortest way from one heading to another. */
+const turnTo = (from: number, to: number, k: number) =>
+  from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * k;
 
 export class SiteScene {
-  private renderer: THREE.WebGLRenderer;
-  private scene = new THREE.Scene();
-  private camera = new THREE.PerspectiveCamera(30, 1, 1, 500);
-  private feed = new THREE.PerspectiveCamera(42, 1, 0.5, 200);
-  private controls: OrbitControls;
-  private hemi = new THREE.HemisphereLight("#ffffff", "#cfdfe4", 2.1);
-  private sun = new THREE.DirectionalLight("#fff4e2", 2.3);
-  private water: THREE.ShaderMaterial[] = [];
-  private workers = new Map<string, WorkerMesh>();
-  private bodies!: THREE.InstancedMesh;
-  private heads!: THREE.InstancedMesh;
-  private props = new Map<string, Prop>();
-  private tints = new Map<ZoneId, THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>>();
+  private readonly renderer: THREE.WebGLRenderer;
+  private readonly scene = new THREE.Scene();
+  private readonly camera = new THREE.PerspectiveCamera(30, 1, 1, 900);
+  private readonly feed = new THREE.PerspectiveCamera(38, 1, 0.3, 400);
+  private readonly controls: OrbitControls;
+  private readonly sun = new THREE.DirectionalLight("#fff0d8", 3.4);
+  private readonly hemi = new THREE.HemisphereLight("#dcecff", "#b9ab90", 0.55);
+  private readonly fog = new THREE.Fog("#c9dbe6", 160, 460);
+  private readonly water = new Water();
+  private readonly rain: Rain;
+  private readonly site: Site;
+  private readonly crowd: Crowd;
+  private readonly rings: THREE.InstancedMesh;
+  private readonly stage: Stage;
+  private readonly staff = new Map<string, Staff>();
+  private readonly running = new Map<string, Running>();
+  /** The staff scene of the simulations page, if one is playing. */
+  private lapse: Lapse | null = null;
+  private readonly tints = new Map<
+    ZoneId,
+    THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>
+  >();
+  private readonly guests = new WeakMap<
+    Guest,
+    { x: number; z: number; heading: number; stride: number }
+  >();
+  private leavers: Walker[] = [];
+  private readonly swimmers: Partial<Record<PoolId, number>> = {};
+  private readonly screen: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
+  private readonly screenScene = new THREE.Scene();
+  private readonly screenCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  private readonly image = new THREE.WebGLRenderTarget(4, 4, {
+    samples: 4,
+    type: THREE.HalfFloatType,
+  });
   private goal: { position: THREE.Vector3; target: THREE.Vector3 } | null = null;
   private nightLevel = 0;
   private stormLevel = 0;
   private width = 1;
   private height = 1;
   private frame = 0;
+  private frames = 0;
   private visible = true;
-  private observer: IntersectionObserver;
-  private readonly still: boolean;
-  private readonly dayColor = new THREE.Color(C.day);
-  private readonly nightColor = new THREE.Color(C.night);
-  private readonly tmp = new THREE.Object3D();
+  private readonly observer: IntersectionObserver;
+  private readonly still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  private quality: number;
+  private slow = { time: 0, frames: 0 };
+  private last = 0;
+  /** Time for movements; it stops with the simulation. */
+  private t = 2;
   private readonly v = new THREE.Vector3();
+  private readonly o = new THREE.Object3D();
+  private readonly dayFog = new THREE.Color("#c9dbe6");
+  private readonly nightFog = new THREE.Color("#0b1a28");
+  private readonly stormFog = new THREE.Color("#7d8b96");
 
   private selectedWorker: string | null = null;
   private selectedIncident: string | null = null;
   private feedBox: { x: number; y: number; w: number; h: number } | null = null;
   private onTracked: ((boxes: Tracked[]) => void) | null = null;
+  private tracked: Tracked[] = [];
 
-  constructor(
-    private canvas: HTMLCanvasElement,
-    private sim: Sim,
+  /** Loads the models, then builds the scene. Returns null when `signal` is aborted meanwhile. */
+  static async create(
+    canvas: HTMLCanvasElement,
+    sim: Sim,
     /** Labels placed over the canvas: "zone:…" and "worker:…". */
-    private labels: Map<string, HTMLElement>,
-  ) {
-    this.still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    this.renderer = new THREE.WebGLRenderer({
+    labels: Map<string, HTMLElement>,
+    signal: AbortSignal,
+  ): Promise<SiteScene | null> {
+    const renderer = new THREE.WebGLRenderer({
       canvas,
       antialias: true,
       powerPreference: "high-performance",
     });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
-    this.renderer.shadowMap.enabled = true;
-    this.renderer.autoClear = false;
-    this.scene.background = this.dayColor.clone();
-    this.scene.add(this.hemi, this.sun, this.sun.target);
-    this.sun.position.set(-38, 62, 34);
+    const anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    try {
+      const [sky, people, ground] = await Promise.all([
+        new HDRLoader().loadAsync("/models/ai/sky.hdr"),
+        loadPeople(anisotropy),
+        loadGround(anisotropy),
+      ]);
+      if (signal.aborted) {
+        sky.dispose();
+        disposePeople(people);
+        renderer.dispose();
+        return null;
+      }
+      const made = new SiteScene(canvas, sim, labels, renderer, sky, people, ground);
+      const bodies = made.crowd.prepare();
+      while (!bodies.next().done) {
+        await new Promise((next) => setTimeout(next));
+        if (signal.aborted) {
+          made.dispose();
+          return null;
+        }
+      }
+      made.start();
+      return made;
+    } catch (error) {
+      renderer.dispose();
+      throw error;
+    }
+  }
+
+  private constructor(
+    private readonly canvas: HTMLCanvasElement,
+    private readonly sim: Sim,
+    private readonly labels: Map<string, HTMLElement>,
+    renderer: THREE.WebGLRenderer,
+    private readonly sky: THREE.DataTexture,
+    private readonly people: Wardrobe,
+    ground: Awaited<ReturnType<typeof loadGround>>,
+  ) {
+    this.renderer = renderer;
+    const coarse = window.matchMedia("(pointer: coarse)").matches;
+    this.quality = coarse ? 2 : 0;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 0.82;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
+    renderer.shadowMap.autoUpdate = false;
+    renderer.autoClear = false;
+
+    sky.mapping = THREE.EquirectangularReflectionMapping;
+    const { scene } = this;
+    scene.background = sky;
+    scene.environment = sky;
+    scene.fog = this.fog;
+    scene.add(this.hemi, this.sun, this.sun.target);
     this.sun.castShadow = true;
-    this.sun.shadow.mapSize.set(2048, 2048);
-    this.sun.shadow.radius = 5;
-    this.sun.shadow.bias = -0.0006;
-    this.sun.shadow.normalBias = 0.05;
-    Object.assign(this.sun.shadow.camera, {
-      left: -72,
-      right: 72,
-      top: 48,
-      bottom: -48,
-      near: 10,
-      far: 160,
-    });
+    this.sun.shadow.radius = 2.5;
+    this.sun.shadow.bias = -0.0004;
+    this.sun.shadow.normalBias = 0.04;
+
+    this.site = new Site(ground, this.water);
+    scene.add(this.site.group);
+    const lamp = new THREE.PointLight("#ffffff", 0, 30);
+    const beam = new THREE.SpotLight("#fff3d6", 0, 14, 0.42, 0.55, 1.2);
+    scene.add(lamp, beam, beam.target);
+    this.stage = { people, water: this.water, sim, still: this.still, lamp, beam };
+
+    this.crowd = new Crowd(scene, people);
+    this.rain = new Rain(coarse ? 900 : 2600);
+    scene.add(this.rain.mesh);
+    this.rings = new THREE.InstancedMesh(
+      new THREE.TorusGeometry(0.52, 0.16, 10, 28),
+      new THREE.MeshStandardMaterial({ roughness: 0.35 }),
+      24,
+    );
+    const color = new THREE.Color();
+    for (let i = 0; i < 24; i++)
+      this.rings.setColorAt(i, color.set(["#ffcf33", "#ff6b4a", "#ffffff", "#2aa7c9"][i % 4]!));
+    this.rings.castShadow = true;
+    this.rings.frustumCulled = false;
+    scene.add(this.rings);
+    this.buildTints();
+    for (const w of sim.workers) this.addWorker(w);
+
+    this.screen = new THREE.Mesh(
+      new THREE.PlaneGeometry(2, 2),
+      new THREE.ShaderMaterial({
+        depthTest: false,
+        uniforms: {
+          uImage: { value: this.image.texture },
+          uTime: { value: 0 },
+          uNight: { value: 0 },
+          uSize: { value: new THREE.Vector2(1, 1) },
+        },
+        vertexShader:
+          "varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
+        fragmentShader: FEED_FRAGMENT,
+      }),
+    );
+    this.screen.frustumCulled = false;
+    this.screenScene.add(this.screen);
 
     this.controls = new OrbitControls(this.camera, canvas);
     this.controls.enableZoom = false; // the page scrolls; the zoom buttons do this job
     this.controls.enablePan = false;
-    this.controls.minPolarAngle = 0.25;
-    this.controls.maxPolarAngle = 1.15;
-    this.controls.enabled = !window.matchMedia("(pointer: coarse)").matches;
+    this.controls.minPolarAngle = 0.2;
+    this.controls.maxPolarAngle = 1.36;
+    this.controls.enabled = !coarse;
     this.controls.addEventListener("start", () => (this.goal = null));
-
-    this.buildGround();
-    this.buildHotel();
-    this.buildPark();
-    this.buildTints();
-    this.buildVisitors();
-    for (const w of sim.workers) this.addWorker(w);
-
     this.observer = new IntersectionObserver(
       ([entry]) => (this.visible = entry?.isIntersecting ?? true),
     );
-    this.observer.observe(canvas);
-    this.resize();
+  }
+
+  private start() {
+    this.observer.observe(this.canvas);
+    this.setQuality(this.quality);
     this.view("tout", true);
+    this.last = performance.now();
     this.frame = requestAnimationFrame(this.tick);
   }
 
@@ -203,11 +387,29 @@ export class SiteScene {
     cancelAnimationFrame(this.frame);
     this.observer.disconnect();
     this.controls.dispose();
-    this.scene.traverse((o) => {
-      if (!(o instanceof THREE.Mesh)) return;
-      o.geometry.dispose();
-      for (const m of Array.isArray(o.material) ? o.material : [o.material]) m.dispose();
-    });
+    for (const r of this.running.values()) {
+      r.danger?.dispose();
+      r.mark.dispose();
+    }
+    this.lapse?.dispose();
+    for (const id of [...this.staff.keys()]) this.dropWorker(id);
+    for (const t of this.tints.values()) {
+      t.geometry.dispose();
+      t.material.dispose();
+    }
+    this.crowd.dispose();
+    this.rings.geometry.dispose();
+    (this.rings.material as THREE.Material).dispose();
+    this.rings.dispose();
+    this.rain.dispose();
+    this.site.dispose();
+    this.water.dispose();
+    this.screen.geometry.dispose();
+    this.screen.material.dispose();
+    this.image.dispose();
+    this.sun.shadow.map?.dispose();
+    this.sky.dispose();
+    disposePeople(this.people);
     this.renderer.dispose();
   }
 
@@ -227,6 +429,28 @@ export class SiteScene {
 
   // --- camera -----------------------------------------------------------------
 
+  private setQuality(level: number) {
+    this.quality = level;
+    const q = QUALITY[level]!;
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, q.ratio));
+    if (this.sun.shadow.mapSize.x !== q.shadow) {
+      this.sun.shadow.mapSize.set(q.shadow, q.shadow);
+      this.sun.shadow.map?.dispose();
+      this.sun.shadow.map = null;
+    }
+    this.resize();
+  }
+
+  /** Steps the quality down when the last seconds were slow; never up again, to avoid flicker. */
+  private watchSpeed(ms: number) {
+    if (ms > 250) return; // a hidden tab or a pause, not a slow computer
+    this.slow.time += ms;
+    if (++this.slow.frames < 80) return;
+    const mean = this.slow.time / this.slow.frames;
+    this.slow = { time: 0, frames: 0 };
+    if (mean > 27 && this.quality < QUALITY.length - 1) this.setQuality(this.quality + 1);
+  }
+
   resize() {
     const box = this.canvas.parentElement!.getBoundingClientRect();
     if (box.width === 0 || box.height === 0) return;
@@ -243,24 +467,23 @@ export class SiteScene {
   }
 
   focus(p: Vec, instant = false) {
-    this.fly(p, { x: 15, z: 11 }, instant);
+    this.fly(p, { x: 12, z: 8.5 }, instant, true);
   }
 
   zoom(factor: number) {
     const from = this.goal?.position ?? this.camera.position;
     const target = this.goal?.target ?? this.controls.target;
     const offset = from.clone().sub(target).multiplyScalar(factor);
-    offset.setLength(THREE.MathUtils.clamp(offset.length(), 28, 240));
+    offset.setLength(THREE.MathUtils.clamp(offset.length(), 14, 320));
     this.goal = { position: target.clone().add(offset), target: target.clone() };
   }
 
-  private fly(target: Vec, half: Vec, instant: boolean) {
+  private fly(target: Vec, half: Vec, instant: boolean, close = false) {
     const tan = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
-    const distance = Math.max(half.x / (tan * this.camera.aspect), (half.z * 0.86) / tan) * 1.06;
+    const distance = Math.max(half.x / (tan * this.camera.aspect), (half.z * 0.84) / tan) * 1.06;
     const to = new THREE.Vector3(target.x, 0, target.z);
-    const position = to
-      .clone()
-      .add(new THREE.Vector3(-0.16, 0.86, 0.62).normalize().multiplyScalar(distance));
+    const way = close ? new THREE.Vector3(-0.3, 0.6, 0.72) : new THREE.Vector3(-0.14, 0.8, 0.66);
+    const position = to.clone().add(way.normalize().multiplyScalar(distance));
     if (instant || this.still) {
       this.camera.position.copy(position);
       this.controls.target.copy(to);
@@ -275,15 +498,15 @@ export class SiteScene {
     let best: { id: string; d: number } | null = null;
     for (const w of this.sim.workers) {
       if (w.off) continue;
-      const p = this.project(w.x, 1.6, w.z);
+      const p = this.project(w.x, 1.1, w.z);
       const d = Math.hypot(p.x - x, p.y - y);
       if (d < 24 && (!best || d < best.d)) best = { id: w.def.id, d };
     }
     return best?.id ?? null;
   }
 
-  private project(x: number, y: number, z: number, camera: THREE.Camera = this.camera) {
-    this.v.set(x, y, z).project(camera);
+  private project(x: number, y: number, z: number) {
+    this.v.set(x, y, z).project(this.camera);
     return {
       x: ((this.v.x + 1) / 2) * this.width,
       y: ((1 - this.v.y) / 2) * this.height,
@@ -291,976 +514,586 @@ export class SiteScene {
     };
   }
 
-  // --- the model ----------------------------------------------------------------
-
-  private box(
-    w: number,
-    h: number,
-    d: number,
-    color: string,
-    x: number,
-    y: number,
-    z: number,
-    shadow = true,
-  ) {
-    const mesh = new THREE.Mesh(
-      new THREE.BoxGeometry(w, h, d),
-      new THREE.MeshStandardMaterial({ color, roughness: 0.95 }),
-    );
-    mesh.position.set(x, y, z);
-    mesh.castShadow = shadow;
-    mesh.receiveShadow = true;
-    this.scene.add(mesh);
-    return mesh;
-  }
-
-  private slab(r: Rect, color: string, y: number, thick = 0.2) {
-    return this.box(
-      r.x1 - r.x0,
-      thick,
-      r.z1 - r.z0,
-      color,
-      (r.x0 + r.x1) / 2,
-      y - thick / 2,
-      (r.z0 + r.z1) / 2,
-      false,
-    );
-  }
-
-  private waterMaterial(deep: string, light: string, scale: number) {
-    const material = new THREE.ShaderMaterial({
-      vertexShader: WATER_VERTEX,
-      fragmentShader: WATER_FRAGMENT,
-      uniforms: {
-        uTime: { value: 0 },
-        uNight: { value: 0 },
-        uScale: { value: scale },
-        uDeep: { value: new THREE.Color(deep) },
-        uLight: { value: new THREE.Color(light) },
-      },
-    });
-    this.water.push(material);
-    return material;
-  }
-
-  private flat(
-    geometry: THREE.BufferGeometry,
-    material: THREE.Material,
-    x: number,
-    y: number,
-    z: number,
-  ) {
-    const mesh = new THREE.Mesh(geometry, material);
-    mesh.rotation.x = -Math.PI / 2;
-    mesh.position.set(x, y, z);
-    this.scene.add(mesh);
-    return mesh;
-  }
-
-  /** Low walls with a door gap: a model with its roof off, so you see who is inside. */
-  private walls(r: Rect, door: { x: number; z: number }, height = 2.4) {
-    const t = 0.45;
-    const gap = 1.7;
-    const midZ = (r.z0 + r.z1) / 2;
-    this.box(t, height, r.z1 - r.z0, C.wall, r.x0, height / 2, midZ);
-    this.box(t, height, r.z1 - r.z0, C.wall, r.x1, height / 2, midZ);
-    for (const z of [r.z0, r.z1]) {
-      if (Math.abs(z - door.z) < 0.6) {
-        const left = door.x - gap - r.x0;
-        const right = r.x1 - door.x - gap;
-        this.box(left, height, t, C.wall, r.x0 + left / 2, height / 2, z);
-        this.box(right, height, t, C.wall, r.x1 - right / 2, height / 2, z);
-      } else {
-        this.box(r.x1 - r.x0 + t, height, t, C.wall, (r.x0 + r.x1) / 2, height / 2, z);
-      }
-    }
-  }
-
-  private trees(points: [number, number, number][]) {
-    const crown = new THREE.InstancedMesh(
-      new THREE.IcosahedronGeometry(1.5, 1),
-      new THREE.MeshStandardMaterial({ color: C.leaf, roughness: 1, flatShading: true }),
-      points.length,
-    );
-    const trunk = new THREE.InstancedMesh(
-      new THREE.CylinderGeometry(0.16, 0.22, 1.6, 6),
-      new THREE.MeshStandardMaterial({ color: "#b59b7c", roughness: 1 }),
-      points.length,
-    );
-    points.forEach(([x, z, s], i) => {
-      this.tmp.rotation.set(0, i * 1.3, 0);
-      this.tmp.position.set(x, 2.3 * s, z);
-      this.tmp.scale.setScalar(s);
-      this.tmp.updateMatrix();
-      crown.setMatrixAt(i, this.tmp.matrix);
-      this.tmp.position.set(x, 0.8 * s, z);
-      this.tmp.updateMatrix();
-      trunk.setMatrixAt(i, this.tmp.matrix);
-    });
-    crown.castShadow = trunk.castShadow = true;
-    this.scene.add(crown, trunk);
-  }
-
-  private buildGround() {
-    this.slab({ x0: -64, x1: 64, z0: -31, z1: 29 }, C.ground, 0, 1.4);
-    this.slab({ x0: -64, x1: 64, z0: -36, z1: -30.5 }, C.sand, -0.15, 1.2);
-    this.slab({ x0: -62, x1: 62, z0: -3, z1: 3 }, C.stone, 0.05);
-    this.slab({ x0: -12.6, x1: -11.4, z0: 4, z1: 27 }, C.grass, 0.04);
-    this.slab({ x0: -58, x1: -15, z0: 20.5, z1: 27 }, C.grass, 0.04);
-    this.slab({ x0: 2, x1: 21, z0: 22, z1: 27 }, C.grass, 0.04);
-    this.flat(
-      new THREE.PlaneGeometry(320, 90),
-      this.waterMaterial("#0f6f93", "#5fb9cd", 0.22),
-      0,
-      -0.75,
-      -80,
-    );
-    this.trees([
-      [-61, -20, 1],
-      [-61, -10, 0.8],
-      [-32.4, -24, 0.8],
-      [-32.4, -10, 0.7],
-      [-14, -24, 1],
-      [-13, -12, 0.85],
-      [-55, 23.5, 0.9],
-      [-47, 24, 1.05],
-      [-38, 23.4, 0.85],
-      [-29, 24.2, 1],
-      [-20, 23.6, 0.9],
-      [-12, 9, 0.75],
-      [-12, 16, 0.85],
-      [-12, 23, 1],
-      [2, 24, 0.9],
-      [9, 24.6, 1],
-      [17, 24, 0.85],
-      [21.6, -24, 0.9],
-      [21.6, -12, 0.75],
-      [22, 12, 0.8],
-      [48, 20, 1],
-      [54, 22, 1.1],
-      [60, -10, 0.9],
-      [60.5, -22, 1],
-      [60, 24, 0.9],
-    ]);
-  }
-
-  private buildHotel() {
-    const rooms = ZONES.chambres.rect;
-    this.slab(rooms, C.floor, 0.08);
-    // Private rooms stay closed: no camera looks inside, so the model does not either.
-    for (let i = 0; i < 5; i++) {
-      const depth = (rooms.z1 - rooms.z0 - 1) / 5;
-      const z = rooms.z0 + 0.5 + depth * (i + 0.5);
-      for (const x of [-53.2, -38.8])
-        this.box(9.3, 3.1, depth - 0.35, i % 2 ? C.roof : C.wall, x, 1.6, z);
-    }
-    for (const id of ["restaurant", "cuisine", "reception", "spa", "buanderie"] as const) {
-      const zone = ZONES[id];
-      this.slab(zone.rect, C.floor, 0.08);
-      this.walls(zone.rect, zone.door);
-    }
-    for (const [x, z] of [
-      [-28, -10.8],
-      [-20, -10.8],
-      [-24, -14.2],
-      [-26, -7.6],
-      [-22, -7.6],
-    ] as const) {
-      const table = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.9, 0.9, 0.9, 20),
-        new THREE.MeshStandardMaterial({ color: "#e9d9bf", roughness: 0.9 }),
-      );
-      table.position.set(x, 0.5, z);
-      table.castShadow = true;
-      this.scene.add(table);
-    }
-    this.box(10, 1.1, 1.3, "#c3d2d9", -25, 0.6, -25.8);
-    this.box(8, 1.2, 1.2, "#e9d9bf", -51, 0.65, 14.6);
-    this.box(3, 0.8, 1.6, "#c3d2d9", -38, 0.45, 15.4);
-    for (const x of [-24, -21.4, -18.8]) this.box(1.8, 1.7, 1.7, "#c3d2d9", x, 0.9, 16.4);
-  }
-
-  private pool(id: PoolId, deep: string, light: string) {
-    const zone = ZONES[id];
-    const r = zone.pool!.rect;
-    this.slab(zone.rect, C.deck, 0.1);
-    const w = r.x1 - r.x0;
-    const d = r.z1 - r.z0;
-    const cx = (r.x0 + r.x1) / 2;
-    const cz = (r.z0 + r.z1) / 2;
-    const rim = 0.45;
-    this.box(w + rim * 2, 0.35, rim, C.wall, cx, 0.2, r.z0 - rim / 2, false);
-    this.box(w + rim * 2, 0.35, rim, C.wall, cx, 0.2, r.z1 + rim / 2, false);
-    this.box(rim, 0.35, d, C.wall, r.x0 - rim / 2, 0.2, cz, false);
-    this.box(rim, 0.35, d, C.wall, r.x1 + rim / 2, 0.2, cz, false);
-    this.flat(new THREE.PlaneGeometry(w, d), this.waterMaterial(deep, light, 0.55), cx, 0.16, cz);
-  }
-
-  private parasols(points: [number, number][]) {
-    points.forEach(([x, z], i) => {
-      const top = new THREE.Mesh(
-        new THREE.ConeGeometry(1.35, 0.6, 8),
-        new THREE.MeshStandardMaterial({
-          color: i % 3 === 0 ? "#ff8a6e" : "#ffffff",
-          roughness: 0.9,
-          flatShading: true,
-        }),
-      );
-      top.position.set(x, 2.35, z);
-      top.castShadow = true;
-      this.scene.add(top);
-      this.box(0.1, 2.2, 0.1, "#b8c7ce", x, 1.1, z, false);
-      this.box(0.7, 0.25, 1.9, "#ffffff", x + 1, 0.25, z, false);
-    });
-  }
-
-  private buildPark() {
-    const gate = ZONES["accueil-parc"];
-    this.slab(gate.rect, C.floor, 0.08);
-    this.walls(gate.rect, gate.door);
-    this.box(5, 1.1, 1, "#e9d9bf", -5, 0.6, 12.8);
-
-    this.pool("grand-bassin", "#1797b4", "#a6ecf0");
-    this.pool("bassin-enfants", "#35b3c4", "#c9f6f2");
-    this.pool("toboggans", "#1797b4", "#a6ecf0");
-    this.parasols([
-      [-7.6, -23],
-      [-7.6, -19.8],
-      [16.6, -22.6],
-      [16.6, -19.4],
-      [1, -26.6],
-      [6, -26.6],
-      [11, -26.6],
-    ]);
-    this.parasols([
-      [5.2, 18.4],
-      [18.4, 18.4],
-      [18.4, 15.4],
-      [25.2, 21],
-      [44.6, 21.4],
-      [44.6, 8],
-    ]);
-
-    // The river: an oval ring around a planted island.
-    const river = ZONES.riviere;
-    this.slab(river.rect, C.deck, 0.1);
-    const ring = (rx: number, rz: number) => {
-      const s = new THREE.Shape();
-      s.absellipse(0, 0, rx, rz, 0, Math.PI * 2, false, 0);
-      return s;
-    };
-    const rim = ring(8.95, 7.95);
-    this.flat(
-      new THREE.ShapeGeometry(rim, 48),
-      new THREE.MeshStandardMaterial({ color: C.wall }),
-      35,
-      0.13,
-      14.5,
-    ).receiveShadow = true;
-    this.flat(
-      new THREE.ShapeGeometry(ring(8.5, 7.5), 48),
-      this.waterMaterial("#1797b4", "#a6ecf0", 0.55),
-      35,
-      0.17,
-      14.5,
-    );
-    const island = new THREE.Mesh(
-      new THREE.CylinderGeometry(4.6, 4.8, 0.5, 40),
-      new THREE.MeshStandardMaterial({ color: C.grass, roughness: 1 }),
-    );
-    island.scale.z = 0.78;
-    island.position.set(35, 0.25, 14.5);
-    island.receiveShadow = true;
-    this.scene.add(island);
-    this.trees([
-      [33, 13.6, 0.8],
-      [36.4, 15.4, 0.95],
-      [36, 12.9, 0.6],
-    ]);
-
-    // The slide tower and its three slides.
-    for (const [x, z] of [
-      [47, -24],
-      [51, -24],
-      [47, -20],
-      [51, -20],
-    ] as const)
-      this.box(0.4, 7, 0.4, "#c3d2d9", x, 3.5, z);
-    this.box(5.4, 0.35, 5.4, C.wall, 49, 7, -22);
-    this.box(5.4, 0.35, 5.4, C.wall, 49, 3.6, -22);
-    const slides: [string, [number, number, number][]][] = [
-      [
-        "#ff6b4a",
-        [
-          [46.4, 7, -23.4],
-          [42, 6.2, -26],
-          [36, 4.8, -26.4],
-          [30, 3.2, -25],
-          [29.4, 1.6, -21.6],
-          [31, 0.5, -18.6],
-        ],
-      ],
-      [
-        "#0a86ab",
-        [
-          [46.4, 6.9, -22],
-          [43, 5.8, -21],
-          [44, 4.6, -17.6],
-          [47.4, 3.4, -16],
-          [45.4, 2.1, -13],
-          [41.4, 1, -13.6],
-          [38.6, 0.5, -14.4],
-        ],
-      ],
-      [
-        "#ffffff",
-        [
-          [46.4, 7, -21],
-          [42, 4.6, -20.4],
-          [38, 2.2, -19.4],
-          [35.6, 0.5, -17.6],
-        ],
-      ],
-    ];
-    for (const [color, points] of slides) {
-      const curve = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p)));
-      const tube = new THREE.Mesh(
-        new THREE.TubeGeometry(curve, 90, 0.62, 12),
-        new THREE.MeshStandardMaterial({ color, roughness: 0.45 }),
-      );
-      tube.castShadow = true;
-      this.scene.add(tube);
-    }
-
-    const tech = ZONES.technique;
-    this.slab(tech.rect, "#d3dde1", 0.08);
-    this.walls(tech.rect, tech.door);
-    for (const x of [52, 54.5, 57]) {
-      const tank = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.95, 0.95, 2.6, 24),
-        new THREE.MeshStandardMaterial({ color: x === 57 ? "#ffc46b" : "#9fc6d6", roughness: 0.5 }),
-      );
-      tank.position.set(x, 1.4, 12.6);
-      tank.castShadow = true;
-      this.scene.add(tank);
-    }
-  }
+  // --- zones and staff -------------------------------------------------------------
 
   private buildTints() {
     for (const zone of ZONE_LIST) {
       const r = zone.rect;
-      const material = new THREE.MeshBasicMaterial({
-        color: C.teal,
-        transparent: true,
-        opacity: 0,
-        depthWrite: false,
-      });
-      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(r.x1 - r.x0, r.z1 - r.z0), material);
+      const mesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(r.x1 - r.x0, r.z1 - r.z0),
+        new THREE.MeshBasicMaterial({
+          color: C.teal,
+          transparent: true,
+          opacity: 0,
+          depthWrite: false,
+          toneMapped: false,
+        }),
+      );
       mesh.rotation.x = -Math.PI / 2;
-      mesh.position.set((r.x0 + r.x1) / 2, 0.42, (r.z0 + r.z1) / 2);
+      mesh.position.set((r.x0 + r.x1) / 2, 0.2, (r.z0 + r.z1) / 2);
+      mesh.renderOrder = 3;
       mesh.visible = false;
       this.scene.add(mesh);
       this.tints.set(zone.id, mesh);
     }
   }
 
-  // --- people --------------------------------------------------------------------
-
-  private figure(color: string, scale = 1): Figure & { body: THREE.MeshStandardMaterial } {
-    const root = new THREE.Group();
-    const body = new THREE.MeshStandardMaterial({ color, roughness: 0.7 });
-    const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.5, 1.1, 6, 14), body);
-    torso.position.y = 1.05;
-    const head = new THREE.Mesh(
-      new THREE.SphereGeometry(0.42, 16, 12),
-      new THREE.MeshStandardMaterial({ color: "#d9a27f", roughness: 0.8 }),
-    );
-    head.position.y = 2.35;
-    torso.castShadow = head.castShadow = true;
-    root.add(torso, head);
-    root.scale.setScalar(scale);
-    return { root, body, height: 2.8 * scale };
-  }
-
   private addWorker(w: LiveWorker) {
-    const f = this.figure(C.navy, 1.05);
-    const ring = new THREE.MeshBasicMaterial({ color: C.teal, transparent: true, opacity: 0.9 });
-    const ringMesh = new THREE.Mesh(new THREE.RingGeometry(0.95, 1.3, 32), ring);
-    ringMesh.rotation.x = -Math.PI / 2;
-    ringMesh.position.y = 0.46;
-    const group = new THREE.Group();
-    group.add(f.root, ringMesh);
-    group.visible = !w.off;
-    this.scene.add(group);
-    this.workers.set(w.def.id, { group, body: f.body, ring, ringMesh });
-  }
-
-  private buildVisitors() {
-    const max = MAX_PEOPLE;
-    this.bodies = new THREE.InstancedMesh(
-      new THREE.CapsuleGeometry(0.3, 0.7, 4, 8),
-      new THREE.MeshStandardMaterial({ roughness: 0.8 }),
-      max,
-    );
-    this.heads = new THREE.InstancedMesh(
-      new THREE.SphereGeometry(0.28, 10, 8),
-      new THREE.MeshStandardMaterial({ roughness: 0.8 }),
-      max,
-    );
-    const swim = ["#f3b562", "#7fb7c9", "#e88c7d", "#f6f1e7", "#9dbd9a", "#5c8fa6"];
-    const skin = ["#e6b796", "#c98f6b", "#9a6a4c", "#f0cdb2"];
-    const color = new THREE.Color();
-    for (let i = 0; i < max; i++) {
-      this.bodies.setColorAt(i, color.set(swim[(i * 7) % swim.length]!));
-      this.heads.setColorAt(i, color.set(skin[(i * 5) % skin.length]!));
-    }
-    this.bodies.frustumCulled = this.heads.frustumCulled = false;
-    this.bodies.castShadow = true;
-    this.scene.add(this.bodies, this.heads);
-  }
-
-  private placeVisitor(index: number, x: number, y: number, z: number) {
-    if (index >= MAX_PEOPLE) return;
-    this.tmp.rotation.set(0, 0, 0);
-    this.tmp.scale.setScalar(1);
-    this.tmp.position.set(x, y, z);
-    this.tmp.updateMatrix();
-    this.bodies.setMatrixAt(index, this.tmp.matrix);
-    this.tmp.position.y = y + 0.88;
-    this.tmp.updateMatrix();
-    this.heads.setMatrixAt(index, this.tmp.matrix);
-  }
-
-  private moveVisitors(t: number) {
-    let n = 0;
-    const hash = (k: number) => {
-      const s = Math.sin(k * 12.9898) * 43758.5453;
-      return s - Math.floor(s);
-    };
-    for (const id of ["grand-bassin", "bassin-enfants", "toboggans"] as const) {
-      const r = ZONES[id].pool!.rect;
-      for (let i = 0; i < this.sim.swimmers[id]; i++) {
-        const k = i + id.length * 37;
-        const u = hash(k) + 0.09 * Math.sin(t * (0.1 + hash(k + 5) * 0.16) + k);
-        const v = hash(k + 91) + 0.09 * Math.cos(t * (0.1 + hash(k + 9) * 0.16) + k * 2);
-        const x = r.x0 + 0.8 + (r.x1 - r.x0 - 1.6) * THREE.MathUtils.clamp(u, 0, 1);
-        const z = r.z0 + 0.8 + (r.z1 - r.z0 - 1.6) * THREE.MathUtils.clamp(v, 0, 1);
-        this.placeVisitor(n++, x, -0.28 + 0.06 * Math.sin(t * 2 + k), z);
-      }
-    }
-    for (let i = 0; i < this.sim.swimmers.riviere; i++) {
-      const a = t * 0.13 + i * 2.39996;
-      const lane = (hash(i + 3) - 0.5) * 2;
-      this.placeVisitor(
-        n++,
-        35 + Math.cos(a) * (6.6 + lane),
-        -0.28 + 0.05 * Math.sin(t * 2 + i),
-        14.5 + Math.sin(a) * (5.6 + lane),
+    const nth = extraNumber(w);
+    const hers = WOMEN.includes(w.def.id) || (nth > 0 && nth % 2 === 0);
+    const base = (hers ? HERS[w.def.job] : undefined) ?? OUTFITS[w.def.job]!;
+    const k = w.def.id.length + w.def.id.charCodeAt(0) + nth * 7;
+    const gear: Staff["gear"] = [];
+    const look = { ...base, hair: hash(k) > 0.5 ? "#17100c" : "#2a1c14" };
+    const human = new Human(this.people[look.avatar], look);
+    if (w.def.job === "maitre-nageur") {
+      // The red rescue buoy that says "lifeguard" from afar.
+      const buoy = new THREE.Mesh(
+        new THREE.CapsuleGeometry(0.075, 0.5, 4, 12),
+        new THREE.MeshStandardMaterial({ color: "#e2231a", roughness: 0.45 }),
+      );
+      buoy.castShadow = true;
+      gear.push(buoy);
+      human.hold(
+        buoy,
+        JOINT.chest,
+        new THREE.Matrix4().makeRotationZ(0.75).setPosition(0.02, 0.02, -0.2),
       );
     }
-    for (const g of this.sim.guests) this.placeVisitor(n++, g.x, 0.75, g.z);
-    if (!this.sim.night) {
-      // Dry visitors: the slide queue, the decks and the promenade.
-      for (let i = 0; i < 14; i++)
-        this.placeVisitor(n++, 52.6 + (i % 2) * 0.9, 0.75, -8 - i * 0.95 + 0.1 * Math.sin(t + i));
-      // Nobody strolls past a building on fire.
-      for (let i = 0; i < (this.sim.guests.length > 0 ? 0 : 22); i++) {
-        const dir = i % 2 ? 1 : -1;
-        const x =
-          ((((hash(i + 40) * 110 + dir * t * (0.5 + hash(i) * 0.6)) % 110) + 110) % 110) - 55;
-        this.placeVisitor(n++, x, 0.75, (hash(i + 60) - 0.5) * 5);
-      }
-      for (let i = 0; i < 27; i++) {
-        const side = i % 3;
-        const x =
-          side === 0
-            ? -6.4 + hash(i) * 0.9
-            : side === 1
-              ? 15.9 + hash(i) * 1.4
-              : 5.4 + hash(i) * 12;
-        const z = side === 2 ? 19 + hash(i + 8) * 0.8 : -24 + hash(i + 8) * 14;
-        this.placeVisitor(n++, x, 0.75, z);
-      }
-    }
-    this.bodies.count = this.heads.count = Math.min(n, MAX_PEOPLE);
-    this.bodies.instanceMatrix.needsUpdate = true;
-    this.heads.instanceMatrix.needsUpdate = true;
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(0.62, 0.8, 36),
+      new THREE.MeshBasicMaterial({
+        color: C.teal,
+        transparent: true,
+        opacity: 0.95,
+        depthWrite: false,
+        toneMapped: false,
+      }),
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.renderOrder = 4;
+    this.scene.add(human.group, ring);
+    this.staff.set(w.def.id, {
+      human,
+      ring,
+      stride: hash(k),
+      x: w.x,
+      z: w.z,
+      part: 0,
+      aside: 0,
+      gap: 0,
+      gear,
+    });
   }
 
-  private updateWorkers(t: number) {
+  private dropWorker(id: string) {
+    const s = this.staff.get(id);
+    if (!s) return;
+    s.human.dispose();
+    for (const mesh of [s.ring, ...s.gear]) {
+      mesh.removeFromParent();
+      mesh.geometry.dispose();
+      mesh.material.dispose();
+    }
+    this.staff.delete(id);
+  }
+
+  /** The staffing test adds and removes people; a staff scene starts and ends. */
+  private syncTeam() {
+    const { sim, staff } = this;
+    for (const w of sim.workers) if (!staff.has(w.def.id)) this.addWorker(w);
+    if (staff.size > sim.workers.length)
+      for (const id of [...staff.keys()]) if (!sim.worker(id)) this.dropWorker(id);
+    if (this.lapse && this.lapse.gap !== sim.gap) {
+      this.lapse.dispose();
+      this.lapse = null;
+    }
+    const subject = sim.gap && staff.get(sim.gap.workerId);
+    if (sim.gap && subject && !this.lapse) {
+      this.lapse = new Lapse(sim.gap, subject.human, this.people);
+      this.scene.add(this.lapse.group);
+    }
+  }
+
+  private nearDanger(w: Vec): Vec | undefined {
+    if (!this.sim.drill) return undefined;
+    return this.sim.incidents.find(
+      (i) =>
+        i.status !== "close" &&
+        i.kind in SCRIPTED &&
+        Math.abs(i.spot.x - w.x) < 1.6 &&
+        Math.abs(i.spot.z - w.z) < 3.2,
+    )?.spot;
+  }
+
+  private updateStaff(t: number, dt: number) {
+    this.syncTeam();
+    const lapse = this.lapse?.update(t, dt, this.lapse.gap) ?? null;
     const selected = this.sim.worker(this.selectedWorker ?? "");
     for (const w of this.sim.workers) {
-      const mesh = this.workers.get(w.def.id);
-      if (!mesh) continue;
-      mesh.group.visible = !w.off;
-      mesh.group.position.set(
-        w.x,
-        w.moving && !this.still ? Math.abs(Math.sin(t * 8)) * 0.12 : 0,
-        w.z,
-      );
-      mesh.group.rotation.y = w.heading;
-      const alert = w.breach !== null;
-      const mission = w.task?.kind === "respond";
-      const color = alert ? C.coral : mission ? C.amber : C.teal;
-      mesh.ring.color.set(color);
-      mesh.body.color.set(alert ? C.coral : C.navy);
-      const chosen = w === selected;
-      const pulse = this.still ? 0 : Math.sin(t * 5) * 0.18;
-      mesh.ringMesh.scale.setScalar(chosen || alert ? 1.5 + pulse : 1);
+      const s = this.staff.get(w.def.id);
+      if (!s) continue;
+      const { human, ring } = s;
+      human.group.visible = ring.visible = !w.off;
+      if (w.off) continue;
+      const k = hash(w.def.id.charCodeAt(0) + w.def.id.charCodeAt(1) + extraNumber(w) * 13);
+      const moved = Math.hypot(w.x - s.x, w.z - s.z);
+      s.x = w.x;
+      s.z = w.z;
+
+      const pool = poolAt(w);
+      let x = w.x;
+      let z = w.z;
+      let y = pool ? -Math.min(POOL_DEPTH[pool], human.height * 0.72) : FLOOR;
+      let heading = w.heading;
+      let to: Pose;
+      if (w.moving && moved < 3) {
+        const fast = w.speed > 3.6;
+        s.stride += moved / (fast ? 3.4 : 1.75);
+        to = pool ? CLIPS.wade(t * 0.6) : fast ? CLIPS.run(s.stride) : CLIPS.walk(s.stride);
+      } else to = k > 0.5 ? CLIPS.stand(t * 0.12 + k) : CLIPS.wait(t * 0.09 + k);
+
+      // On the spot, the employee plays their part of the rescue.
+      const task = w.task?.kind === "respond" ? this.running.get(w.task.incidentId) : undefined;
+      const incident = w.task?.kind === "respond" ? this.incident(w.task.incidentId) : undefined;
+      const role =
+        task?.danger?.responder && task.helped !== null && incident
+          ? task.danger.responder(this.moment(task, incident, t, dt))
+          : w.def.id === this.sim.gap?.workerId && !w.moving
+            ? lapse
+            : null;
+      s.part += ((role ? 1 : 0) - s.part) * (role ? 1 - 0.9 ** (dt * 60) : 0.1);
+      if (role) {
+        const settle = Math.max(s.part, 0.02);
+        x += (role.x - x) * settle;
+        z += (role.z - z) * settle;
+        y += (role.y - y) * settle;
+        heading = turnTo(human.group.rotation.y, role.heading, 0.14);
+        to = role.pose;
+      } else {
+        // Someone at their post never stands right beside a danger they have not noticed.
+        const close = w.moving || task ? undefined : this.nearDanger(w);
+        s.aside += ((close ? 1 : 0) - s.aside) * (dt ? 1 - 0.94 ** (dt * 60) : 1);
+        if (close) s.gap = (w.z < close.z ? -1 : 1) * 3.2 + close.z - w.z;
+        z += s.gap * s.aside;
+        heading = turnTo(human.group.rotation.y, heading, 0.2);
+      }
+      human.group.position.set(x, y, z);
+      human.group.rotation.y = heading;
+      human.update(to, dt || 1 / 60, w.moving ? 0.35 : 0.12);
+
+      const alert = w.breach !== null || this.sim.strays(w);
+      ring.material.color.set(alert ? C.coral : w.task?.kind === "respond" ? C.amber : C.teal);
+      const pulse = this.still ? 0 : Math.sin(t * 4) * 0.12;
+      ring.scale.setScalar(w === selected || alert ? 1.6 + pulse : 1);
+      ring.position.set(x, pool ? WATER + 0.06 : FLOOR + 0.05, z);
     }
     const flagged = selected ? [] : this.sim.flaggedZones();
     for (const [id, tint] of this.tints) {
-      const zone = ZONES[id];
       if (!selected) {
         tint.visible = flagged.includes(id);
         tint.material.color.set(C.coral);
-        tint.material.opacity = 0.3;
+        tint.material.opacity = 0.26;
         continue;
       }
       const ok = selected.def.allowed.includes(id) || selected.granted.includes(id);
       tint.visible = true;
       tint.material.color.set(ok ? C.teal : C.coral);
-      tint.material.opacity = ok ? 0.3 : zone.restricted || selected.breach === id ? 0.36 : 0.14;
+      tint.material.opacity = ok
+        ? 0.34
+        : ZONES[id].restricted || selected.breach === id
+          ? 0.38
+          : 0.16;
+    }
+  }
+
+  // --- visitors ------------------------------------------------------------------------
+
+  /** A pool being emptied: the swimmers who get out walk away instead of vanishing. */
+  private followExits() {
+    const closing = new Set(
+      this.sim.incidents
+        .filter((i) => i.kind in SCRIPTED && i.status !== "close" && i.status !== "ouverte")
+        .flatMap((i) => SCRIPTED[i.kind as ScriptedKind].clears ?? []),
+    );
+    for (const id of POOL_IDS) {
+      const now = this.sim.swimmers[id];
+      const before = this.swimmers[id] ?? now;
+      this.swimmers[id] = now;
+      if (now >= before || !closing.has(id) || this.still) continue;
+      const zone = ZONES[id];
+      const { rect } = zone.pool!;
+      for (let n = now; n < before && this.leavers.length < 110; n++) {
+        const key = n + id.length * 37;
+        const east = hash(key + 2) > 0.5;
+        const x = east ? rect.x1 + 1.1 : rect.x0 - 1.1;
+        const z = rect.z0 + 1 + hash(key + 4) * (rect.z1 - rect.z0 - 2);
+        this.leavers.push({
+          key,
+          dress: this.dressIn(id, key),
+          x,
+          z,
+          heading: 0,
+          stride: hash(key),
+          path: [
+            { x, z: zone.lane + (hash(key + 6) - 0.5) },
+            { x: zone.door.x + (hash(key + 7) - 0.5) * 1.6, z: zone.lane },
+            { x: zone.door.x + (hash(key + 7) - 0.5) * 1.6, z: (hash(key + 8) - 0.5) * 4 },
+            { x: -5 + (hash(key + 9) - 0.5) * 2, z: (hash(key + 8) - 0.5) * 4 },
+            { x: -14 - hash(key + 9) * 30, z: (hash(key + 8) - 0.5) * 4 },
+          ],
+        });
+      }
+    }
+  }
+
+  private dressIn(id: PoolId, key: number): Dress {
+    const kids = id === "bassin-enfants" ? 0.72 : id === "toboggans" ? 0.4 : 0.14;
+    return hash(key + 77) < kids ? "kid" : "swim";
+  }
+
+  private moveVisitors(t: number, dt: number) {
+    const { crowd, sim } = this;
+    crowd.begin();
+    // Nobody swims through the person in trouble.
+    const keepOff = sim.incidents
+      .filter((i) => i.status !== "close" && i.kind in SCRIPTED && poolAt(i.spot))
+      .map((i) => i.spot);
+    const aside = (p: Vec) => {
+      for (const c of keepOff) {
+        const dx = p.x - c.x;
+        const dz = p.z - c.z;
+        const d = Math.hypot(dx, dz) || 0.01;
+        if (d < 2.4) {
+          p.x = c.x + (dx / d) * (2.4 + d * 0.2);
+          p.z = c.z + (dz / d) * (2.4 + d * 0.2);
+        }
+      }
+      return p;
+    };
+    let floats = 0;
+    for (const id of ["grand-bassin", "bassin-enfants", "toboggans"] as const) {
+      const r = ZONES[id].pool!.rect;
+      const spot = (k: number, at: number, edge: number) => {
+        const u = hash(k) + 0.09 * Math.sin(at * (0.1 + hash(k + 5) * 0.16) + k);
+        const v = hash(k + 91) + 0.09 * Math.cos(at * (0.1 + hash(k + 9) * 0.16) + k * 2);
+        return aside({
+          x: r.x0 + edge + (r.x1 - r.x0 - edge * 2) * THREE.MathUtils.clamp(u, 0, 1),
+          z: r.z0 + edge + (r.z1 - r.z0 - edge * 2) * THREE.MathUtils.clamp(v, 0, 1),
+        });
+      };
+      for (let i = 0; i < sim.swimmers[id]; i++) {
+        const k = i + id.length * 37;
+        const dress = this.dressIn(id, k);
+        const mood = hash(k + 2);
+        const swims = id === "grand-bassin" && dress === "swim" && mood < 0.4;
+        // A swimmer takes more room than someone standing.
+        const p = spot(k, t, swims ? 1.9 : 0.8);
+        const ahead = spot(k, t + 0.4, swims ? 1.9 : 0.8);
+        const shallow = id === "bassin-enfants" && mood < 0.5;
+        const clip: ClipName = swims
+          ? "breast"
+          : shallow
+            ? mood < 0.2
+              ? "talk"
+              : mood < 0.34
+                ? "stand"
+                : "walk"
+            : mood > (dress === "kid" ? 0.5 : 0.86)
+              ? "splash"
+              : "wade";
+        const y = swims ? WATER : crowd.wading(k, dress, POOL_DEPTH[id], WATER);
+        const heading = swims
+          ? Math.atan2(ahead.x - p.x, ahead.z - p.z)
+          : hash(k + 6) * 6.28 + 0.4 * Math.sin(t * 0.3 + k);
+        crowd.place(
+          k,
+          dress,
+          clip,
+          t * (swims ? 0.55 : clip === "splash" ? 0.8 : 0.3) + hash(k),
+          p.x,
+          y,
+          p.z,
+          heading,
+        );
+      }
+    }
+    for (let i = 0; i < sim.swimmers.riviere; i++) {
+      const a = t * 0.09 + i * 2.39996;
+      const lane = (hash(i + 3) - 0.5) * 2;
+      const p = aside({
+        x: RIVER.x + Math.cos(a) * (6.6 + lane),
+        z: RIVER.z + Math.sin(a) * (5.6 + lane),
+      });
+      const heading = Math.atan2(-Math.sin(a) * 6.6, Math.cos(a) * 5.6);
+      const key = i + 400;
+      const dress: Dress = hash(key + 77) < 0.3 ? "kid" : "swim";
+      if (i % 2 === 0 && floats < 24) {
+        const bob = 0.03 * Math.sin(t * 1.4 + i);
+        this.o.position.set(p.x, WATER + 0.07 + bob, p.z);
+        this.o.rotation.set(-Math.PI / 2, 0, a);
+        this.o.scale.set(1, 1, 0.85);
+        this.o.updateMatrix();
+        this.rings.setMatrixAt(floats++, this.o.matrix);
+        crowd.place(
+          key,
+          dress,
+          "float",
+          t * 0.2 + hash(i),
+          p.x,
+          WATER + 0.26 + bob,
+          p.z,
+          heading + Math.PI,
+        );
+      } else {
+        const y = crowd.wading(key, dress, POOL_DEPTH.riviere, WATER);
+        crowd.place(
+          key,
+          dress,
+          "wade",
+          t * 0.3 + hash(i),
+          p.x,
+          y,
+          p.z,
+          heading + 0.6 * Math.sin(i),
+        );
+      }
+    }
+    this.rings.count = floats;
+    this.rings.instanceMatrix.needsUpdate = true;
+
+    for (const g of sim.guests) this.placeGuest(g, t);
+    this.leavers = this.leavers.filter((w) => {
+      let step = 1.7 * dt * Math.max(1, sim.speed);
+      w.stride += step / 1.9;
+      while (step > 0 && w.path.length > 0) {
+        const next = w.path[0]!;
+        const d = Math.hypot(next.x - w.x, next.z - w.z);
+        if (d > 0.05) w.heading = Math.atan2(next.x - w.x, next.z - w.z);
+        if (d <= step) {
+          w.x = next.x;
+          w.z = next.z;
+          w.path.shift();
+        } else {
+          w.x += ((next.x - w.x) / d) * step;
+          w.z += ((next.z - w.z) / d) * step;
+        }
+        step -= d;
+      }
+      crowd.place(w.key, w.dress, "walk", w.stride, w.x, FLOOR, w.z, w.heading);
+      return w.path.length > 0;
+    });
+    if (!sim.night) this.placeDryVisitors(t);
+    crowd.end();
+  }
+
+  private placeGuest(g: Guest, t: number) {
+    const key = Math.round(g.speed * 9973);
+    let m = this.guests.get(g);
+    if (!m)
+      this.guests.set(g, (m = { x: g.x, z: g.z, heading: hash(key) * 6.28, stride: hash(key) }));
+    const dx = g.x - m.x;
+    const dz = g.z - m.z;
+    const moved = Math.hypot(dx, dz);
+    if (moved > 0.002) {
+      m.heading = turnTo(m.heading, Math.atan2(dx, dz), 0.3);
+      m.stride += moved / 2.1;
+    }
+    m.x = g.x;
+    m.z = g.z;
+    const clip: ClipName =
+      moved > 0.002
+        ? g.state === "dedans"
+          ? "flee"
+          : "walk"
+        : hash(key + 1) > 0.5
+          ? "talk"
+          : "wait";
+    const phase = moved > 0.002 ? m.stride : t * 0.15 + hash(key);
+    const dress: Dress = hash(key + 5) < 0.18 ? "kid" : "dressed";
+    this.crowd.place(key, dress, clip, phase, g.x, FLOOR, g.z, m.heading);
+  }
+
+  /** On the slides, in the queue, on the sunbeds and along the promenade. */
+  private placeDryVisitors(t: number) {
+    const { crowd, sim, site } = this;
+    // In a storm the decks empty together with the pools.
+    const share = Math.min(1, sim.swimmers["grand-bassin"] / 45);
+    const riders = sim.swimmers.toboggans > 4 ? 4 : 0;
+    for (let i = 0; i < riders; i++) {
+      const curve = site.slides[i % site.slides.length]!;
+      const u = (t * 0.085 + i * 0.29) % 1;
+      if (u > 0.97) continue;
+      const at = curve.getPointAt(u);
+      const way = curve.getTangentAt(u);
+      crowd.place(
+        700 + i,
+        i % 2 ? "swim" : "kid",
+        "float",
+        t * 0.3 + i,
+        at.x,
+        at.y + 0.02,
+        at.z,
+        Math.atan2(way.x, way.z),
+      );
+    }
+    const stairs = TOWER.z + TOWER.half + 9;
+    for (let i = 0; i < Math.round(14 * share); i++) {
+      const z = stairs + 1.4 - i * 0.74;
+      const y = Math.max(FLOOR, ((stairs - 0.2 - z) / 8.84) * TOWER.y);
+      crowd.place(
+        520 + i,
+        hash(i + 9) < 0.45 ? "kid" : "swim",
+        i % 3 ? "stand" : "wait",
+        t * 0.14 + hash(i),
+        TOWER.x + TOWER.half - 0.8 + (i % 2 ? 0.26 : -0.26),
+        y,
+        z,
+        Math.PI,
+      );
+    }
+    site.sunbeds.forEach((b, i) => {
+      if (hash(i + 11) > 0.62 * share) return;
+      crowd.place(
+        560 + i,
+        "swim",
+        "sunbathe",
+        t * 0.1 + hash(i),
+        b.x + Math.sin(b.turn) * -0.12,
+        0,
+        b.z + Math.cos(b.turn) * -0.12,
+        b.turn,
+      );
+    });
+    // Nobody strolls past a building on fire.
+    const strollers = sim.guests.length > 0 ? 0 : 24;
+    for (let i = 0; i < strollers; i++) {
+      const dir = i % 2 ? 1 : -1;
+      const pace = 0.75 + hash(i) * 0.5;
+      const pair = i % 4 === 3 ? i - 2 : i; // some walk two by two
+      const way = pair % 2 ? 1 : -1;
+      const speed = pair === i ? pace : 0.75 + hash(pair) * 0.5;
+      const x = ((((hash(pair + 40) * 110 + way * t * speed) % 110) + 110) % 110) - 55;
+      const z = (hash(pair + 60) - 0.5) * 5 + (pair === i ? 0 : 0.75);
+      const kid = pair !== i && hash(i) > 0.5;
+      crowd.place(
+        600 + i,
+        kid ? "kid" : x > 2 && hash(i + 3) > 0.6 ? "swim" : "dressed",
+        "walk",
+        (t * speed) / (kid ? 1.45 : 1.75) + hash(i),
+        x,
+        0.04,
+        z,
+        (pair === i ? dir : way) > 0 ? Math.PI / 2 : -Math.PI / 2,
+      );
+    }
+    for (let i = 0; i < Math.round(12 * share); i++) {
+      const pair = Math.floor(i / 2);
+      const spots = [
+        [3.2, -6.4],
+        [-6.4, -15.2],
+        [26.2, -7],
+        [33, -6.2],
+        [18.6, 7.4],
+        [30, 5.4],
+      ] as const;
+      const [px, pz] = spots[pair]!;
+      const a = pair * 1.7;
+      const s = i % 2 ? 1 : -1;
+      crowd.place(
+        660 + i,
+        i % 5 === 4 ? "kid" : "swim",
+        i % 2 ? "talk" : "stand",
+        t * 0.2 + hash(i),
+        px + Math.cos(a) * 0.55 * s,
+        FLOOR,
+        pz + Math.sin(a) * 0.55 * s,
+        Math.atan2(-Math.cos(a) * s, -Math.sin(a) * s),
+      );
     }
   }
 
   // --- alerts --------------------------------------------------------------------
 
-  private marker(group: THREE.Group) {
-    const rings = [0, 1].map(() => {
-      const material = new THREE.MeshBasicMaterial({
-        color: C.coral,
-        transparent: true,
-        depthTest: false,
-      });
-      const mesh = new THREE.Mesh(new THREE.RingGeometry(0.86, 1, 48), material);
-      mesh.rotation.x = -Math.PI / 2;
-      mesh.position.y = 0.5;
-      group.add(mesh);
-      return { mesh, material };
-    });
-    return (t: number) =>
-      rings.forEach(({ mesh, material }, i) => {
-        const p = this.still ? 0.5 : (t * 0.6 + i / 2) % 1;
-        mesh.scale.setScalar(1.6 + p * 3.4);
-        material.opacity = this.still ? 0.8 : 1 - p;
-      });
+  private incident(id: string | null) {
+    return this.sim.incidents.find((i) => i.id === id);
   }
 
-  /** Dots along a path, given in site coordinates; `show` reveals a share of them. */
-  private trail(parent: THREE.Group, points: Vec[], origin: Vec, color: string) {
-    const dots: Vec[] = [];
-    let carry = 0;
-    for (let i = 1; i < points.length; i++) {
-      const a = points[i - 1]!;
-      const b = points[i]!;
-      const length = Math.hypot(b.x - a.x, b.z - a.z);
-      let d = carry;
-      for (; d < length; d += 1.3) {
-        dots.push({ x: a.x + ((b.x - a.x) * d) / length, z: a.z + ((b.z - a.z) * d) / length });
-      }
-      carry = d - length;
-    }
-    const mesh = new THREE.InstancedMesh(
-      new THREE.CylinderGeometry(0.34, 0.34, 0.1, 14),
-      new THREE.MeshBasicMaterial({ color }),
-      Math.max(1, dots.length),
-    );
-    this.tmp.rotation.set(0, 0, 0);
-    this.tmp.scale.setScalar(1);
-    dots.forEach((p, i) => {
-      this.tmp.position.set(p.x - origin.x, 0.55, p.z - origin.z);
-      this.tmp.updateMatrix();
-      mesh.setMatrixAt(i, this.tmp.matrix);
-    });
-    mesh.frustumCulled = false;
-    mesh.count = 0;
-    parent.add(mesh);
-    return (share: number) => {
-      mesh.count = Math.round(THREE.MathUtils.clamp(share, 0, 1) * dots.length);
-    };
-  }
-
-  private cloud(parent: THREE.Group, count: number, color: string) {
-    return Array.from({ length: count }, (_, n) => {
-      const material = new THREE.MeshStandardMaterial({
-        color,
-        transparent: true,
-        opacity: 0,
-        roughness: 1,
-        depthWrite: false,
-      });
-      const mesh = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 2), material);
-      parent.add(mesh);
-      return { mesh, material, n };
-    });
-  }
-
-  private makeProp(incident: Incident): Prop {
-    const { kind, spot } = incident;
-    const group = new THREE.Group();
-    const signal = new THREE.Group();
-    group.add(signal);
-    const pulse = this.marker(signal);
-    let began: number | null = null;
-    const figures: Figure[] = [];
-    const add = (color: string, scale: number, x: number, z: number, y = 0.1) => {
-      const f = this.figure(color, scale);
-      f.root.position.set(x, y, z);
-      group.add(f.root);
-      figures.push(f);
-      return f.root;
-    };
-    let act: (t: number, incident: Incident) => void = () => undefined;
-
-    if (kind === "enfant-eau") {
-      const child = add("#ffb02e", 0.62, 0, 0, -0.9);
-      act = (t, i) => {
-        const safe = i.status === "sur-place";
-        child.position.y = safe ? 0.1 : -1.15 + Math.sin(t * 5) * 0.28;
-        child.rotation.z = safe ? 0 : Math.sin(t * 9) * 0.3;
-        child.position.x = THREE.MathUtils.lerp(child.position.x, safe ? 4.6 : 0, 0.04);
-      };
-    } else if (kind === "nageur-immobile") {
-      const body = add("#e5573f", 0.9, 0, 0, 0.05);
-      body.rotation.x = Math.PI / 2;
-      act = (t, i) => {
-        body.position.y = (i.status === "sur-place" ? 0.45 : 0.12) + Math.sin(t) * 0.05;
-      };
-    } else if (kind === "enfant-seul") {
-      const child = add("#ffb02e", 0.62, 0, 0);
-      act = (t, i) => {
-        if (i.status !== "sur-place") child.position.x = Math.sin(t * 0.5) * 2;
-      };
-    } else if (kind === "apres-fermeture") {
-      const a = add("#5c8fa6", 0.9, 0, 0, -1.2);
-      const b = add("#e88c7d", 0.9, 1.6, -0.9, -1.2);
-      act = (t, i) => {
-        const out = i.status === "sur-place";
-        a.position.y = (out ? 0.1 : -1.2) + Math.sin(t * 2) * 0.08;
-        b.position.y = (out ? 0.1 : -1.2) + Math.cos(t * 2) * 0.08;
-        group.position.x = i.spot.x - (out ? 4 : 0);
-      };
-    } else if (kind === "bagarre") {
-      const a = add("#c9412a", 1, -0.8, 0);
-      const b = add("#2f6f9f", 1, 0.8, 0);
-      const crowd = [
-        add("#d8c9b0", 0.95, -3, 2),
-        add("#9dbd9a", 0.95, 2.8, 2.4),
-        add("#d8c9b0", 0.95, 0.4, 3.2),
-      ];
-      figures.splice(2);
-      act = (t, i) => {
-        const calm = i.status === "sur-place";
-        const hit = calm ? 0 : Math.sin(t * 11);
-        a.position.x = THREE.MathUtils.lerp(a.position.x, calm ? -2.6 : -0.75 + hit * 0.35, 0.3);
-        b.position.x = THREE.MathUtils.lerp(b.position.x, calm ? 2.6 : 0.75 + hit * 0.35, 0.3);
-        a.rotation.z = -hit * 0.25;
-        b.rotation.z = -hit * 0.25;
-        crowd.forEach((c, k) => (c.rotation.y = t * 0.2 + k));
-      };
-    } else if (kind === "chute") {
-      const body = add("#e5573f", 1, 0, 0, 0.55);
-      body.rotation.z = Math.PI / 2;
-      act = (_t, i) => {
-        const up = i.status === "sur-place";
-        body.rotation.z = THREE.MathUtils.lerp(body.rotation.z, up ? 0.35 : Math.PI / 2, 0.03);
-        body.position.y = up ? 0.1 : 0.55;
-      };
-    } else if (kind === "course") {
-      const kids = [0, 1, 2].map(() => add("#ffb02e", 0.6, 0, 0));
-      act = (t, i) =>
-        kids.forEach((k, n) => {
-          const calm = i.status === "sur-place";
-          k.position.x = calm ? n * 1.1 - 1 : Math.sin(t * 1.4 + n * 0.5) * 4.2;
-          k.position.y = calm ? 0.1 : 0.1 + Math.abs(Math.sin(t * 10 + n)) * 0.25;
-        });
-    } else if (kind === "attroupement") {
-      const people = Array.from({ length: 19 }, (_, n) =>
-        add(
-          ["#f3b562", "#7fb7c9", "#e88c7d", "#9dbd9a"][n % 4]!,
-          0.85,
-          ((n * 1.7) % 5) - 2.4,
-          ((n * 2.3) % 4.4) - 2.2,
-        ),
-      );
-      figures.splice(3);
-      act = (t) =>
-        people.forEach((p, n) => (p.position.y = 0.1 + Math.max(0, Math.sin(t * 2 + n)) * 0.06));
-    } else if (kind === "intrusion") {
-      const who = add("#c9412a", 1, 0, 0);
-      act = (t) => {
-        who.position.x = Math.sin(t * 0.7) * 0.9;
-        who.rotation.y = t;
-      };
-    } else if (kind === "fumee") {
-      const puffs = Array.from({ length: 14 }, (_, n) => {
-        const material = new THREE.MeshStandardMaterial({
-          color: "#5f6d74",
-          transparent: true,
-          roughness: 1,
-          depthWrite: false,
-        });
-        const mesh = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 2), material);
-        group.add(mesh);
-        return { mesh, material, n };
-      });
-      const source = new THREE.Group();
-      group.add(source);
-      figures.push({ root: source, height: 5 });
-      act = (t, i) => {
-        const strength = i.status === "sur-place" ? 0.35 : 1;
-        for (const { mesh, material, n } of puffs) {
-          const p = (t * 0.22 + n / puffs.length) % 1;
-          mesh.position.set(
-            Math.sin(n * 2.4) * (0.4 + p * 1.8),
-            0.8 + p * 8,
-            Math.cos(n * 1.7) * (0.4 + p * 1.4),
-          );
-          mesh.scale.setScalar(0.5 + p * 1.9);
-          material.opacity = (1 - p) * 0.62 * strength;
-        }
-      };
-    } else if (kind === "issue-bloquee") {
-      const boxes = new THREE.Group();
-      const card = new THREE.MeshStandardMaterial({ color: "#c79a63", roughness: 1 });
-      for (const [x, y, z, s] of [
-        [0, 0.7, 0, 1.2],
-        [0.2, 0.6, 1.5, 1],
-        [-0.1, 1.8, 0.4, 0.9],
-      ] as const) {
-        const m = new THREE.Mesh(new THREE.BoxGeometry(s, s, s), card);
-        m.position.set(x, y, z);
-        m.castShadow = true;
-        boxes.add(m);
-      }
-      group.add(boxes);
-      figures.push({ root: boxes, height: 2.6 });
-      act = (_t, i) => {
-        boxes.position.x = THREE.MathUtils.lerp(
-          boxes.position.x,
-          i.status === "sur-place" ? -4 : 0,
-          0.03,
-        );
-      };
-    } else if (kind === "objet") {
-      const bag = new THREE.Mesh(
-        new THREE.CapsuleGeometry(0.45, 0.45, 4, 10),
-        new THREE.MeshStandardMaterial({ color: "#20272b", roughness: 0.6 }),
-      );
-      bag.position.y = 0.65;
-      bag.castShadow = true;
-      const holder = new THREE.Group();
-      holder.add(bag);
-      group.add(holder);
-      figures.push({ root: holder, height: 1.4 });
-    }
-    if (kind === "fuite-chlore") {
-      const puffs = this.cloud(group, 26, "#c4cf3f");
-      const source = new THREE.Group();
-      group.add(source);
-      figures.push({ root: source, height: 3 });
-      act = (t) => {
-        const spread = Math.min(1, age(t) / 40);
-        for (const { mesh, material, n } of puffs) {
-          const a = n * 2.39996 + t * 0.08;
-          const r = Math.sqrt((n + 0.5) / puffs.length) * (1.2 + spread * 6.5);
-          mesh.position.set(
-            Math.cos(a) * r - spread * 4.5,
-            0.9 + (n % 3) * 0.35,
-            Math.sin(a) * r * 0.7,
-          );
-          mesh.scale.set(1.1 + spread, 0.55 + spread * 0.35, 1.1 + spread);
-          material.opacity = 0.42;
-        }
-      };
-    } else if (kind === "enfant-perdu") {
-      add("#ff7a1a", 0.66, 0, 0);
-      const start = { x: -5, z: 9 };
-      const pool = { x: 0, z: -6.5 };
-      const slides = { x: 42, z: -6.5 };
-      const reveal = this.trail(
-        group,
-        [
-          start,
-          ...route(start, "grand-bassin", pool),
-          ...route(pool, "toboggans", slides),
-          ...route(slides, "riviere", spot),
-        ],
-        spot,
-        C.amber,
-      );
-      act = (t) => {
-        const from = this.sim.drill ? (this.sim.drill.marks.repere ?? Infinity) : 0;
-        reveal(this.still && from === 0 ? 1 : (age(t) - from + 1) / 5);
-      };
-    } else if (kind === "malaise") {
-      const bed = new THREE.Mesh(
-        new THREE.BoxGeometry(1, 0.35, 2.4),
-        new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.9 }),
-      );
-      bed.position.y = 0.35;
-      group.add(bed);
-      const body = add("#e5573f", 0.9, 0, 1, 0.85);
-      body.rotation.x = -Math.PI / 2;
-      const gate = { x: -5, z: 9 };
-      const access = this.trail(
-        group,
-        [gate, ...route(gate, "grand-bassin", { x: 16.6, z: -13 })],
-        spot,
-        C.teal,
-      );
-      let shown = 0;
-      act = (_t, i) => {
-        if (i.status !== "ouverte") shown = Math.min(1, shown + (this.still ? 1 : 0.012));
-        access(shown);
-      };
-    } else if (kind === "orage") {
-      const clouds = this.cloud(group, 9, "#33444f");
-      clouds.forEach(({ mesh, n }) => {
-        mesh.position.set(-42 + n * 10, 15 + (n % 3) * 2, -42 - (n % 2) * 6);
-        mesh.scale.set(9, 3.2, 5);
-      });
-      const bolt = new THREE.Group();
-      const glow = new THREE.MeshBasicMaterial({ color: "#fff3b8" });
-      const line: [number, number][] = [
-        [0, 14],
-        [1.4, 10],
-        [0.2, 9],
-        [1.8, 5],
-        [0.6, 4],
-        [1.6, 0],
-      ];
-      for (let i = 1; i < line.length; i++) {
-        const [x0, y0] = line[i - 1]!;
-        const [x1, y1] = line[i]!;
-        const piece = new THREE.Mesh(
-          new THREE.BoxGeometry(0.4, Math.hypot(x1 - x0, y1 - y0), 0.4),
-          glow,
-        );
-        piece.position.set((x0 + x1) / 2, (y0 + y1) / 2, 0);
-        piece.rotation.z = Math.atan2(x0 - x1, y0 - y1) * -1;
-        bolt.add(piece);
-      }
-      group.add(bolt);
-      act = (t) => {
-        for (const { material } of clouds) material.opacity = Math.min(0.92, age(t) / 3);
-        // One soft strike every six seconds: never a strobe, and none with reduced motion.
-        const cycle = t % 6;
-        bolt.visible = !this.still && cycle < 0.22;
-        bolt.position.set(-30 + (Math.floor(t / 6) % 4) * 18, 0, -40);
-      };
-    } else if (kind === "evacuation") {
-      const at = (x: number, z: number, y = 0) => new THREE.Vector3(x - spot.x, y, z - spot.z);
-      const smoke = this.cloud(group, 44, "#566269");
-      const flames = Array.from({ length: 6 }, (_, n) => {
-        const flame = new THREE.Mesh(
-          new THREE.ConeGeometry(0.55, 1.9, 8),
-          new THREE.MeshBasicMaterial({ color: n % 2 ? "#ff8a1f" : "#ffc02e" }),
-        );
-        flame.position.set((n % 3) * 0.9 - 0.9, 1, Math.floor(n / 3) * 0.8 - 1.4);
-        group.add(flame);
-        return flame;
-      });
-      const green = new THREE.MeshBasicMaterial({ color: "#1fa463" });
-      for (const id of ["restaurant", "chambres", "reception", "spa"] as const) {
-        const { door } = ZONES[id];
-        const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.95, 2, 3), green);
-        arrow.rotation.x = door.z < 0 ? Math.PI / 2 : -Math.PI / 2;
-        arrow.position.copy(at(door.x, door.z < 0 ? -2.2 : 2.2, 0.7));
-        group.add(arrow);
-      }
-      const red = new THREE.MeshBasicMaterial({ color: "#d02a1c" });
-      for (const turn of [-1, 1]) {
-        const bar = new THREE.Mesh(new THREE.BoxGeometry(0.5, 3.4, 0.5), red);
-        bar.rotation.x = (turn * Math.PI) / 4;
-        bar.position.copy(at(-16.9, -10, 3));
-        group.add(bar);
-      }
-      const lawn = new THREE.Mesh(
-        new THREE.PlaneGeometry(41, 6),
-        new THREE.MeshBasicMaterial({
-          color: "#1fa463",
-          transparent: true,
-          opacity: 0.28,
-          depthWrite: false,
-        }),
-      );
-      lawn.rotation.x = -Math.PI / 2;
-      lawn.position.copy(at(-36.5, 23.8, 0.3));
-      group.add(lawn);
-      const source = new THREE.Group();
-      group.add(source);
-      figures.push({ root: source, height: 4 });
-      act = (t) => {
-        const spread = Math.min(1, age(t) / 90);
-        flames.forEach((f, n) =>
-          f.scale.setScalar(0.8 + (this.still ? 0.2 : Math.sin(t * 9 + n * 2) * 0.22)),
-        );
-        for (const { mesh, material, n } of smoke) {
-          const p = (t * 0.12 + n / smoke.length) % 1;
-          const a = n * 2.39996;
-          const r = Math.sqrt((n % 11) / 11) * (1 + spread * 7);
-          // From the kitchen towards the restaurant, then up through the open roof of the model.
-          mesh.position.set(
-            Math.cos(a) * r + spread * 2.5,
-            1 + p * 9,
-            Math.sin(a) * r * 0.8 + spread * 5,
-          );
-          mesh.scale.setScalar(0.7 + p * 1.7 + spread * 0.6);
-          material.opacity = (1 - p) * (0.3 + spread * 0.25);
-        }
-      };
-    }
-    /** Seconds since the danger began, on the simulation's own clock during a drill. */
-    const age = (t: number) => this.sim.drill?.t ?? t - (began ?? t);
-
-    this.scene.add(group);
-    return {
-      group,
-      figures,
-      update: (t, incident) => {
-        began ??= t;
-        // In a drill the marker appears only once someone (or the AI) has seen the danger.
-        signal.visible = this.seen();
-        group.position.x = incident.spot.x;
-        group.position.z = incident.spot.z;
-        pulse(t);
-        act(t, incident);
-      },
-    };
+  /** The analysis follows its subject from the first clue; without it, once someone has noticed. */
+  private followed(): boolean {
+    return this.sim.drill?.ai === true || this.seen();
   }
 
   private seen(): boolean {
     return !this.sim.drill || this.sim.drill.marks.repere !== undefined;
   }
 
-  private updateIncidents(t: number) {
+  private moment(r: Running, incident: Incident, t: number, dt: number) {
+    // In the live view the danger is already there when the alert is raised.
+    const age = this.sim.drill ? this.sim.drill.t : 12 + (t - r.since);
+    return { t, dt, age, help: r.helped === null ? 0 : Math.max(0.001, t - r.helped), incident };
+  }
+
+  private updateIncidents(t: number, dt: number) {
     const open = new Set<string>();
     for (const incident of this.sim.incidents) {
       if (incident.status === "close" || incident.kind === "absence") continue;
       open.add(incident.id);
-      let prop = this.props.get(incident.id);
-      if (!prop) this.props.set(incident.id, (prop = this.makeProp(incident)));
+      let r = this.running.get(incident.id);
+      if (r && (r.kind !== incident.kind || r.drill !== this.sim.drill)) {
+        this.drop(incident.id, r);
+        r = undefined;
+      }
+      if (!r) {
+        const danger = makeDanger(incident.kind, this.stage, incident.spot);
+        r = {
+          kind: incident.kind,
+          drill: this.sim.drill,
+          danger,
+          since: t,
+          helped: null,
+          mark: new Marker(this.still),
+        };
+        if (danger) this.scene.add(danger.group);
+        this.scene.add(r.mark.group);
+        this.running.set(incident.id, r);
+      }
+      if (incident.status === "sur-place") r.helped ??= this.still ? t - 20 : t;
+      r.danger?.update(this.moment(r, incident, t, dt));
       const subject =
-        incident.kind === "hors-zone" ? this.sim.worker(incident.subjectId ?? "") : undefined;
-      prop.update(t, subject ? { ...incident, spot: { x: subject.x, z: subject.z } } : incident);
+        incident.kind === "hors-zone" || this.sim.gap
+          ? this.sim.worker(incident.subjectId ?? "")
+          : undefined;
+      // In a drill the marker appears only once someone (or the AI) has seen the danger.
+      r.mark.group.visible = this.seen() && !this.sim.gap?.outcome;
+      const [x, y, z] = subject
+        ? [subject.x, 0, subject.z]
+        : (r.danger?.mark ?? [incident.spot.x, 0, incident.spot.z]);
+      r.mark.update(t, x, y, z);
     }
-    for (const [id, prop] of this.props) {
-      if (open.has(id)) continue;
-      this.scene.remove(prop.group);
-      prop.group.traverse((o) => {
-        if (!(o instanceof THREE.Mesh)) return;
-        o.geometry.dispose();
-        for (const m of Array.isArray(o.material) ? o.material : [o.material]) m.dispose();
-      });
-      this.props.delete(id);
+    for (const [id, r] of this.running) {
+      if (!open.has(id)) this.drop(id, r);
     }
+  }
+
+  private drop(id: string, r: Running) {
+    r.danger?.dispose();
+    r.mark.dispose();
+    this.running.delete(id);
+    if (this.running.size === 0) this.leavers = [];
   }
 
   // --- frame ---------------------------------------------------------------------
 
   private placeLabels() {
+    // The camera image covers its corner of the plan: no label shows through it.
+    const box = this.incident(this.selectedIncident) ? this.feedBox : null;
+    const covered = (p: { x: number; y: number }) =>
+      box !== null &&
+      p.x > box.x - 40 &&
+      p.x < box.x + box.w + 40 &&
+      p.y > box.y - 12 &&
+      p.y < box.y + box.h + 44;
     for (const zone of ZONE_LIST) {
       const el = this.labels.get(`zone:${zone.id}`);
       if (!el) continue;
@@ -1271,118 +1104,230 @@ export class SiteScene {
         north ? zone.rect.z0 : zone.rect.z1 + 1,
       );
       el.style.transform = `translate(-50%, -50%) translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px)`;
-      el.style.visibility = p.behind ? "hidden" : "visible";
+      el.style.visibility = p.behind || covered(p) ? "hidden" : "visible";
     }
-    for (const w of this.sim.workers) {
-      const el = this.labels.get(`worker:${w.def.id}`);
+    for (const [id, s] of this.staff) {
+      const el = this.labels.get(`worker:${id}`);
       if (!el) continue;
-      const p = this.project(w.x, 4.1, w.z);
+      const at = s.human.group.position;
+      const p = this.project(at.x, Math.max(0, at.y) + s.human.height + 0.35, at.z);
       el.style.transform = `translate(-50%, -100%) translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px)`;
+      el.style.visibility = p.behind || covered(p) ? "hidden" : "visible";
     }
   }
 
   /** The camera feed of the selected alert, drawn in a corner of the same canvas. */
-  private drawFeed() {
+  private drawFeed(t: number) {
     const box = this.feedBox;
-    const incident = this.sim.incidents.find((i) => i.id === this.selectedIncident);
-    if (!box || !incident) return;
+    const incident = this.incident(this.selectedIncident);
+    if (!box || !incident || box.w < 2) return;
+    const danger = this.running.get(incident.id)?.danger;
     const subject = this.sim.worker(incident.subjectId ?? "");
+    const { feed, renderer, image } = this;
     const at =
       incident.kind === "hors-zone" && subject ? { x: subject.x, z: subject.z } : incident.spot;
-    this.feed.aspect = box.w / box.h;
-    this.feed.position.set(at.x + 7.5, 8.5, at.z + 9.5);
-    this.feed.lookAt(at.x, 1, at.z);
-    this.feed.updateProjectionMatrix();
-    this.feed.updateMatrixWorld();
+    const {
+      from,
+      to,
+      fov = 38,
+    } = danger?.camera ??
+      this.lapse?.camera ?? {
+        from: [at.x + 4.6, 4.8, at.z + 5.6] as const,
+        to: [at.x, 0.8, at.z] as const,
+      };
+    if (this.frames % QUALITY[this.quality]!.feed === 0) {
+      feed.fov = fov;
+      feed.aspect = box.w / box.h;
+      feed.position.set(...from);
+      // A hanging camera trembles very slightly.
+      const sway = this.still ? 0 : 0.012;
+      feed.lookAt(to[0] + Math.sin(t * 0.7) * sway, to[1] + Math.cos(t * 0.9) * sway, to[2]);
+      feed.updateProjectionMatrix();
+      feed.updateMatrixWorld();
+      const ratio = renderer.getPixelRatio();
+      const w = Math.round(box.w * ratio);
+      const h = Math.round(box.h * ratio);
+      if (image.width !== w || image.height !== h) image.setSize(w, h);
+      const { near, far } = this.fog;
+      this.fog.near = 60;
+      this.fog.far = 300;
+      // The rings are signs for the plan, not something a camera would see.
+      const signs = [...this.running.values()].map((r) => r.mark.group);
+      const shown = signs.map((g) => g.visible);
+      for (const g of signs) g.visible = false;
+      renderer.setRenderTarget(image);
+      renderer.clear();
+      renderer.render(this.scene, feed);
+      renderer.setRenderTarget(null);
+      signs.forEach((g, i) => (g.visible = shown[i]!));
+      this.fog.near = near;
+      this.fog.far = far;
+      this.track(incident, danger ?? null, at, box);
+    }
     const y = this.height - box.y - box.h;
-    this.renderer.setScissorTest(true);
-    this.renderer.setScissor(box.x, y, box.w, box.h);
-    this.renderer.setViewport(box.x, y, box.w, box.h);
-    this.renderer.clear();
-    this.renderer.render(this.scene, this.feed);
-    this.renderer.setScissorTest(false);
-    this.renderer.setViewport(0, 0, this.width, this.height);
+    const u = this.screen.material.uniforms;
+    u.uTime!.value = this.still ? 0 : Math.floor(t * 14) % 97;
+    u.uNight!.value = this.nightLevel;
+    (u.uSize!.value as THREE.Vector2).set(box.w, box.h);
+    renderer.setScissorTest(true);
+    renderer.setScissor(box.x, y, box.w, box.h);
+    renderer.setViewport(box.x, y, box.w, box.h);
+    renderer.render(this.screenScene, this.screenCamera);
+    renderer.setScissorTest(false);
+    renderer.setViewport(0, 0, this.width, this.height);
+  }
 
+  /** Frames and skeletons, from the real position of every joint. */
+  private track(incident: Incident, danger: Danger | null, at: Vec, box: { w: number; h: number }) {
     if (!this.onTracked) return;
-    const tracked: Tracked[] = [];
-    const frame = (
-      id: string,
-      label: string,
-      tone: Tracked["tone"],
-      root: THREE.Object3D,
-      height: number,
+    const tracked: Tracked[] = (this.tracked = []);
+    const points = new Float32Array(JOINT_COUNT * 2);
+    const place = (v: THREE.Vector3) => {
+      v.project(this.feed);
+      return [((v.x + 1) / 2) * box.w, ((1 - v.y) / 2) * box.h] as const;
+    };
+    const push = (
+      t: Omit<Tracked, "x" | "y" | "w" | "h">,
+      x0: number,
+      y0: number,
+      x1: number,
+      y1: number,
     ) => {
-      const c = root.getWorldPosition(new THREE.Vector3());
+      if (x1 < 6 || y1 < 6 || x0 > box.w - 6 || y0 > box.h - 6) return;
+      tracked.push({ ...t, x: x0, y: y0, w: x1 - x0, h: y1 - y0 });
+    };
+    const person = (id: string, label: string, tone: Tracked["tone"], human: Human) => {
+      human.group.updateWorldMatrix(true, false);
       let x0 = Infinity;
       let y0 = Infinity;
       let x1 = -Infinity;
       let y1 = -Infinity;
-      const r = Math.max(0.7, height * 0.32);
-      for (const dx of [-r, r])
-        for (const dy of [0, height])
-          for (const dz of [-r, r]) {
-            const v = new THREE.Vector3(c.x + dx, Math.max(0.1, c.y) + dy, c.z + dz).project(
-              this.feed,
-            );
-            const px = ((v.x + 1) / 2) * box.w;
-            const py = ((1 - v.y) / 2) * box.h;
-            x0 = Math.min(x0, px);
-            x1 = Math.max(x1, px);
-            y0 = Math.min(y0, py);
-            y1 = Math.max(y1, py);
-          }
-      if (x1 < 4 || y1 < 4 || x0 > box.w - 4 || y0 > box.h - 4) return;
-      tracked.push({ id, label, tone, x: x0, y: y0, w: x1 - x0, h: y1 - y0 });
+      for (let i = 0; i < JOINT_COUNT; i++) {
+        const [x, y] = place(human.joint(i, this.v));
+        points[i * 2] = x;
+        points[i * 2 + 1] = y;
+        x0 = Math.min(x0, x);
+        x1 = Math.max(x1, x);
+        y0 = Math.min(y0, y);
+        y1 = Math.max(y1, y);
+      }
+      const pad = 3 + Math.max(x1 - x0, y1 - y0) * 0.09;
+      const bones = BONES.flatMap(([a, b]) => [
+        points[a * 2]!,
+        points[a * 2 + 1]!,
+        points[b * 2]!,
+        points[b * 2 + 1]!,
+      ]);
+      push({ id, label, tone, bones }, x0 - pad, y0 - pad, x1 + pad, y1 + pad * 0.7);
     };
-    const prop = this.seen() ? this.props.get(incident.id) : undefined;
-    prop?.figures.forEach((f, n) =>
-      frame(
-        `f${n}`,
-        n === 0 && incident.confidence ? `${incident.confidence} %` : "",
-        "alert",
-        f.root,
-        f.height,
-      ),
-    );
+    if (danger && this.followed()) {
+      danger.subjects.forEach((h, n) => person(`s${n}`, "", "alert", h));
+      danger.things.forEach((thing, n) => {
+        const half = thing.w / 2;
+        let x0 = Infinity;
+        let y0 = Infinity;
+        let x1 = -Infinity;
+        let y1 = -Infinity;
+        for (const dx of [-half, half])
+          for (const dy of [0, thing.h])
+            for (const dz of [-half, half]) {
+              const [x, y] = place(this.v.copy(thing.at).add(this.o.position.set(dx, dy, dz)));
+              x0 = Math.min(x0, x);
+              x1 = Math.max(x1, x);
+              y0 = Math.min(y0, y);
+              y1 = Math.max(y1, y);
+            }
+        push({ id: `t${n}`, label: "", tone: "alert" }, x0, y0, x1, y1);
+      });
+    }
     for (const w of this.sim.workers) {
-      const mesh = this.workers.get(w.def.id);
-      if (!mesh || w.off || Math.hypot(w.x - at.x, w.z - at.z) > 9) continue;
-      frame(w.def.id, w.def.name.split(" ")[0]!, w.breach ? "alert" : "staff", mesh.group, 2.9);
+      const s = this.staff.get(w.def.id);
+      if (!s || w.off) continue;
+      const p = s.human.group.position;
+      if (Math.hypot(p.x - at.x, p.z - at.z) > 11) continue;
+      const alert = w.breach !== null || this.sim.strays(w);
+      if (alert || w.task?.kind === "respond")
+        person(w.def.id, w.def.name.split(" ")[0]!, alert ? "alert" : "staff", s.human);
     }
     this.onTracked(tracked);
+  }
+
+  private light() {
+    const { nightLevel: n, stormLevel: s, scene, sun } = this;
+    const target = this.controls.target;
+    const reach = THREE.MathUtils.clamp(this.camera.position.distanceTo(target) * 0.62, 17, 82);
+    // The shadow map covers only what the camera looks at, so shadows stay sharp up close.
+    const far = Math.hypot(target.x, target.z) < 90 ? target : this.v.set(0, 0, 0);
+    sun.target.position.set(far.x, 0, far.z);
+    sun.position.set(far.x - 46, 74, far.z + 40);
+    const c = sun.shadow.camera;
+    if (Math.abs(c.right - reach) > 0.5) {
+      c.left = -reach;
+      c.right = reach;
+      c.top = reach * 0.8;
+      c.bottom = -reach * 0.8;
+      c.near = 10;
+      c.far = 190;
+      c.updateProjectionMatrix();
+    }
+    const dim = (day: number, storm: number, night: number) =>
+      THREE.MathUtils.lerp(THREE.MathUtils.lerp(day, storm, s), night, n);
+    sun.intensity = dim(3.4, 0.35, 0.22);
+    sun.color.set(n > 0.5 ? "#9fb8e8" : "#fff0d8");
+    this.hemi.intensity = dim(0.55, 0.7, 0.16);
+    scene.environmentIntensity = dim(0.62, 0.42, 0.07);
+    scene.backgroundIntensity = dim(0.95, 0.3, 0.03);
+    this.fog.color.copy(this.dayFog).lerp(this.stormFog, s).lerp(this.nightFog, n);
+    const distance = this.camera.position.distanceTo(target);
+    this.fog.near = distance * 1.3;
+    this.fog.far = distance * 1.3 + dim(420, 230, 300);
+    this.site.mood(Math.max(n, s * 0.3), s);
+    this.water.shared.uNight.value = n;
+    this.water.shared.uRain.value = this.still ? 0 : s;
   }
 
   private tick = (now: number) => {
     this.frame = requestAnimationFrame(this.tick);
     this.sim.advance(now);
+    const ms = now - this.last;
+    this.last = now;
     if (!this.visible || document.hidden) return;
-    const t = now / 1000;
+    this.watchSpeed(ms);
+    this.frames++;
+    const real = Math.min(ms / 1000, 0.1);
+    const dt = this.sim.speed === 0 || this.still ? 0 : real;
+    this.t += dt;
+    const { t } = this;
 
     if (this.goal) {
-      this.camera.position.lerp(this.goal.position, 0.07);
-      this.controls.target.lerp(this.goal.target, 0.07);
+      const k = 1 - 0.93 ** (real * 60);
+      this.camera.position.lerp(this.goal.position, k);
+      this.controls.target.lerp(this.goal.target, k);
       if (this.camera.position.distanceTo(this.goal.position) < 0.05) this.goal = null;
     }
     this.controls.update();
 
-    this.nightLevel += ((this.sim.night ? 1 : 0) - this.nightLevel) * (this.still ? 1 : 0.04);
+    const follow = this.still ? 1 : 1 - 0.97 ** (real * 60);
+    this.nightLevel += ((this.sim.night ? 1 : 0) - this.nightLevel) * follow;
     const storm = this.sim.incidents.some((i) => i.kind === "orage" && i.status !== "close");
-    this.stormLevel += ((storm ? 0.5 : 0) - this.stormLevel) * (this.still ? 1 : 0.02);
-    const n = Math.max(this.nightLevel, this.stormLevel);
-    this.hemi.intensity = THREE.MathUtils.lerp(2.1, 0.42, n);
-    this.sun.intensity = THREE.MathUtils.lerp(2.3, 0.25, n);
-    (this.scene.background as THREE.Color).copy(this.dayColor).lerp(this.nightColor, n);
-    for (const m of this.water) {
-      m.uniforms.uTime!.value = this.still ? 2 : t;
-      m.uniforms.uNight!.value = n;
-    }
+    this.stormLevel += ((storm ? 1 : 0) - this.stormLevel) * follow * 0.6;
+    this.light();
+    this.water.shared.uTime.value = t;
+    this.rain.update(
+      t,
+      this.still ? 0 : this.stormLevel,
+      this.controls.target,
+      THREE.MathUtils.clamp(this.camera.position.distanceTo(this.controls.target) * 0.55, 18, 70),
+    );
 
-    this.moveVisitors(this.still ? 2 : t);
-    this.updateWorkers(t);
-    this.updateIncidents(t);
+    this.updateIncidents(t, dt);
+    this.followExits();
+    this.moveVisitors(t, dt);
+    this.updateStaff(t, dt);
+    this.renderer.shadowMap.needsUpdate = true;
     this.renderer.clear();
     this.renderer.render(this.scene, this.camera);
     this.placeLabels();
-    this.drawFeed();
+    this.drawFeed(t);
   };
 }

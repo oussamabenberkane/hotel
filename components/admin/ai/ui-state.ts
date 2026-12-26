@@ -9,8 +9,16 @@ type State = {
   workerId: string | null;
   /** Alerts whose pop-up or camera feed was closed. */
   dismissed: readonly string[];
+  /** Alerts read aloud. */
+  voice: boolean;
 };
-const INITIAL: State = { presenter: false, incidentId: null, workerId: null, dismissed: [] };
+const INITIAL: State = {
+  presenter: false,
+  incidentId: null,
+  workerId: null,
+  dismissed: [],
+  voice: false,
+};
 let state = INITIAL;
 const listeners = new Set<() => void>();
 
@@ -28,7 +36,7 @@ export function togglePresenter() {
   setAiUi({ presenter: !state.presenter });
 }
 export function resetAiUi() {
-  setAiUi({ ...INITIAL, presenter: state.presenter });
+  setAiUi({ ...INITIAL, presenter: state.presenter, voice: state.voice });
 }
 const subscribe = (l: () => void) => {
   listeners.add(l);

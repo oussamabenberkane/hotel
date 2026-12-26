@@ -26,7 +26,10 @@ export type ScriptedKind =
 /** Alerts the zone, coverage and attendance rules raise by themselves. */
 export type RuleKind = "hors-zone" | "couverture" | "absence" | "pause-longue";
 
-export type IncidentKind = ScriptedKind | RuleKind;
+/** Alerts of the staff scenes on the simulations page (./gaps.ts). */
+export type StaffKind = "poste-quitte" | "telephone" | "depart-anticipe";
+
+export type IncidentKind = ScriptedKind | RuleKind | StaffKind;
 
 export type IncidentDef = {
   title: string;

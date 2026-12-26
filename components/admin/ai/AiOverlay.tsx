@@ -1,14 +1,21 @@
 "use client";
 
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { formatClock, sim } from "@/lib/ai/engine";
-import { SCRIPTED, SCRIPT_GROUPS, statusLabel, type ScriptedKind } from "@/lib/ai/incidents";
+import {
+  SCRIPTED,
+  SCRIPT_GROUPS,
+  severityRank,
+  statusLabel,
+  type ScriptedKind,
+} from "@/lib/ai/incidents";
 import { ZONES } from "@/lib/ai/site-plan";
 import { CloseIcon } from "../icons";
 import { SeverityBadge } from "./parts";
 import { dismissAlert, resetAiUi, setAiUi, togglePresenter, useAiUi } from "./ui-state";
 import { useSim } from "./useSim";
+import { alertSpeech, speak } from "./voice";
 
 /** On every staff page: keeps the simulation running, shows new alerts and the presenter's panel. */
 export function AiOverlay() {
@@ -30,9 +37,27 @@ export function AiOverlay() {
   return (
     <>
       <AlertStack />
+      <AlertVoice />
       <PresenterPanel />
     </>
   );
+}
+
+/** Reads each new alert once, the most serious first; those already open are not repeated. */
+function AlertVoice() {
+  const { incidents } = useSim();
+  const { voice } = useAiUi();
+  const known = useRef<ReadonlySet<string>>(new Set());
+  useEffect(() => {
+    const open = incidents.filter((i) => i.status !== "close" && i.kind !== "absence");
+    const key = (i: (typeof open)[number]) => `${i.id} ${i.kind}`;
+    const fresh = open
+      .filter((i) => !known.current.has(key(i)))
+      .sort((a, b) => severityRank[a.severity] - severityRank[b.severity])[0];
+    known.current = new Set(open.map(key));
+    if (voice && fresh) speak(alertSpeech(fresh));
+  }, [incidents, voice]);
+  return null;
 }
 
 function AlertStack() {

@@ -1,8 +1,10 @@
 "use client";
 
+import { CLUES } from "@/lib/ai/detection";
 import { formatClock, sim } from "@/lib/ai/engine";
 import { statusLabel, type Incident } from "@/lib/ai/incidents";
 import { ZONES } from "@/lib/ai/site-plan";
+import { Analysis } from "./Analysis";
 import { SeverityBadge } from "./parts";
 import { useSim } from "./useSim";
 
@@ -24,11 +26,15 @@ export function IncidentDetail({ incident }: { incident: Incident }) {
         {incident.title}
       </h3>
       <p className="mt-1 text-sm">{incident.detail}</p>
-      {incident.confidence !== null ? (
+      {incident.confidence === null ? null : closed || !(incident.kind in CLUES) ? (
         <p className="text-ink-muted mt-1 text-sm">
           Certitude de l’analyse : {incident.confidence} %
         </p>
-      ) : null}
+      ) : (
+        <div className="mt-3">
+          <Analysis incident={incident} />
+        </div>
+      )}
       {closed ? null : (
         <p className="mt-3 rounded-xl bg-[#ebf7fb] px-3.5 py-2.5 text-sm font-medium text-[#0a4a62]">
           {incident.advice}

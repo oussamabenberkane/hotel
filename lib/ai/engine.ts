@@ -1,4 +1,5 @@
-import { DEMO_START, EMPLOYEES, h, type Employee, type Segment } from "./cast";
+import { DEMO_START, EMPLOYEES, h, type Employee, type Job, type Segment } from "./cast";
+import { gapOf, type GapKind } from "./gaps";
 import {
   DRILLS,
   SCRIPTED,
@@ -29,7 +30,7 @@ import {
  */
 
 export type WorkerStatus =
-  "en-poste" | "en-route" | "en-mission" | "pause" | "absent" | "hors-zone";
+  "en-poste" | "en-route" | "en-mission" | "pause" | "absent" | "hors-zone" | "ecart";
 
 type Task =
   | { kind: "respond"; incidentId: string }
@@ -60,6 +61,8 @@ export type LiveWorker = {
   penalty: number;
   /** Not on site: absent today, or taken off the team in the staffing test. */
   off: boolean;
+  /** Added by the owner in the staffing test. */
+  extra: boolean;
 };
 
 /** A guest leaving the hotel during an evacuation. */
@@ -87,6 +90,21 @@ export type Drill = {
   incidentId: string;
 };
 
+export type GapStep = "debut" | "alerte" | "decision" | "fin";
+/** A staff scene being played: who it is about and what the owner decided. */
+export type Gap = {
+  kind: GapKind;
+  workerId: string;
+  /** Seconds since it began. */
+  t: number;
+  marks: Partial<Record<GapStep, number>>;
+  incidentId: string | null;
+  /** The employee is still in the situation (or on the way to it). */
+  on: boolean;
+  outcome: "rappel" | "remplace" | "autorise" | null;
+  standInId: string | null;
+};
+
 export type WorkerView = {
   id: string;
   name: string;
@@ -98,6 +116,7 @@ export type WorkerView = {
   segments: Segment[];
   score: number;
   zoneScore: number;
+  extra: boolean;
 };
 
 export type Coverage = {
@@ -130,6 +149,7 @@ export type Snapshot = {
   suggestions: Suggestion[];
   visitors: number;
   drill: Drill | null;
+  gap: Gap | null;
   evacuation: { inside: number; walking: number; safe: number } | null;
 };
 
@@ -140,6 +160,8 @@ const WALK = 3;
 const RUN = 8;
 /** In the drills people run at a believable speed, so the times mean something. */
 const REAL_RUN = 4;
+/** Lifeguards the owner can add in the staffing test. */
+export const MAX_EXTRA = 6;
 const BASE_SWIMMERS: Record<PoolId, number> = {
   "grand-bassin": 58,
   toboggans: 26,
@@ -163,6 +185,21 @@ export function formatClock(minutes: number): string {
   return `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")}`;
 }
 
+/** An invented lifeguard called in for the day: may watch any pool. */
+const reinforcement = (n: number, home: PoolId): Employee => ({
+  id: `renfort-${n}`,
+  name: `Renfort ${n}`,
+  title: "Renfort, surveillance des bassins",
+  job: "maitre-nageur",
+  home,
+  allowed: ["accueil-parc", ...POOL_IDS],
+  rounds: [home],
+  shift: { from: DEMO_START, to: h(18) },
+  day: [],
+  score: { punctuality: 40, zones: 30, tasks: 30 },
+  output: "",
+});
+
 export class Sim {
   workers: LiveWorker[] = [];
   incidents: Incident[] = [];
@@ -171,6 +208,7 @@ export class Sim {
   swimmers: Record<PoolId, number> = { ...BASE_SWIMMERS };
   guests: Guest[] = [];
   drill: Drill | null = null;
+  gap: Gap | null = null;
   /** 0 pauses the simulation; more than 1 plays it faster. */
   speed = 1;
 
@@ -191,6 +229,8 @@ export class Sim {
   private frozen = false;
   private snapshot: Snapshot;
   private staffing = false;
+  /** Seconds the employee of a staff scene has spent on the spot. */
+  private settled = 0;
   /** The state before anything moves: what the server renders. */
   readonly opening: Snapshot;
 
@@ -238,6 +278,7 @@ export class Sim {
     this.moveGuests(dt);
     this.movePools(dt);
     this.followDrill();
+    this.followGap(dt);
     const due = this.timers.filter((t) => t.at <= this.elapsed);
     if (due.length > 0) {
       this.timers = this.timers.filter((t) => t.at > this.elapsed);
@@ -310,11 +351,127 @@ export class Sim {
     this.ignored.clear();
     this.publish();
   }
+  /** Calls in one more lifeguard, at the pool that needs it most unless one is given. */
+  addGuard(zoneId?: PoolId): boolean {
+    const extras = this.workers.filter((w) => w.extra);
+    if (!this.staffing || extras.length >= MAX_EXTRA) return false;
+    const short = (c: Coverage) => c.needed - c.guards;
+    const post = zoneId ?? this.coverage().sort((a, b) => short(b) - short(a))[0]!.zoneId;
+    let n = 1;
+    while (this.worker(`renfort-${n}`)) n++;
+    const w = this.recruit(reinforcement(n, post), { x: 0, z: 0 });
+    w.extra = true;
+    Object.assign(w, this.spotIn(post, w));
+    this.workers = [...this.workers, w];
+    this.ignored.clear();
+    this.publish();
+    return true;
+  }
+  /** Only someone added by `addGuard`; the hotel's own team is ticked off instead. */
+  removeGuard(workerId: string) {
+    if (!this.worker(workerId)?.extra) return;
+    this.workers = this.workers.filter((w) => w.def.id !== workerId);
+    this.ignored.clear();
+    this.publish();
+  }
   setVisitors(total: number) {
     const base = POOL_IDS.reduce((n, id) => n + BASE_SWIMMERS[id], 0) + DRY_VISITORS;
     for (const id of POOL_IDS) this.swimmers[id] = Math.round((BASE_SWIMMERS[id] * total) / base);
     this.ignored.clear();
     this.publish();
+  }
+
+  /** Plays one staff scene from its beginning. Starts from a fresh day. */
+  startGap(kind: GapKind) {
+    const def = gapOf(kind);
+    this.setup();
+    this.frozen = true;
+    this.incidents = [];
+    if (def.clock) this.clock = def.clock;
+    const w = this.worker(def.workerId)!;
+    const [start, ...path] = def.path;
+    Object.assign(w, start);
+    w.zoneId = zoneAt(w);
+    w.path = path.map((p) => ({ ...p }));
+    w.moving = path.length > 0;
+    if (!def.alert) w.task = { kind: "breach" };
+    this.gap = {
+      kind,
+      workerId: def.workerId,
+      t: 0,
+      marks: { debut: 0 },
+      incidentId: null,
+      on: true,
+      outcome: null,
+      standInId: null,
+    };
+    this.publish();
+  }
+
+  /** Who can take over the post in the staff scene without leaving another one empty. */
+  standIn(): LiveWorker | undefined {
+    const w = this.gap && this.worker(this.gap.workerId);
+    return w ? this.spares(w.def.job, w.post, this.coverage())[0] : undefined;
+  }
+
+  /** The stand-in takes the post; the employee takes theirs, or goes home if they were leaving. */
+  replaceStray() {
+    const g = this.gap;
+    const by = this.standIn();
+    if (!g?.incidentId || g.outcome || !by) return;
+    const w = this.worker(g.workerId)!;
+    const freed = by.post;
+    this.decide(g, "remplace");
+    g.standInId = by.def.id;
+    this.patch(g.incidentId, {
+      status: "en-cours",
+      note: `Vous avez envoyé ${by.def.name} ${ZONES[w.post].toName}`,
+    });
+    this.cover(by.def.id, w.post);
+    if (g.kind === "depart") this.leaveSite(w);
+    else {
+      if (!this.allowed(w).includes(freed)) w.granted.push(freed);
+      w.post = freed;
+      w.task = { kind: "return" };
+      this.send(w, freed, this.spotIn(freed, w), WALK);
+    }
+    this.publish();
+  }
+
+  /** The owner accepts the situation, when it can be accepted. */
+  allowStray() {
+    const g = this.gap;
+    if (!g?.incidentId || g.outcome || !gapOf(g.kind).allow) return;
+    const w = this.worker(g.workerId)!;
+    this.decide(g, "autorise");
+    g.marks.fin = g.t;
+    if (g.kind === "zone" || g.kind === "interdit") {
+      this.allowZone(g.incidentId);
+      return;
+    }
+    const note =
+      g.kind === "pause"
+        ? `Vous avez accordé 15 min de pause de plus à ${w.def.name}`
+        : g.kind === "telephone"
+          ? `Vous avez autorisé l’appel de ${w.def.name}`
+          : `Vous avez autorisé le départ de ${w.def.name}`;
+    this.patch(g.incidentId, { status: "close", note });
+    if (g.kind === "depart") this.leaveSite(w);
+    else {
+      g.on = true;
+      if (g.kind === "telephone")
+        this.after(15, () => {
+          g.on = false;
+          this.publish();
+        });
+    }
+    this.publish();
+  }
+
+  /** The employee the staff scene is about, once the alert is given and until the owner decides. */
+  strays(w: LiveWorker): boolean {
+    const g = this.gap;
+    return g?.workerId === w.def.id && g.incidentId !== null && g.outcome === null;
   }
 
   /** Presenter's cue: an employee leaves the zones they may enter (A and B are fine, C is not). */
@@ -374,15 +531,19 @@ export class Sim {
     if (!this.allowed(w).includes(zoneId)) w.granted.push(zoneId);
     w.post = zoneId;
     w.task = { kind: "cover", zoneId };
-    this.send(w, zoneId, this.pick(ZONES[zoneId].spots), 6);
+    this.send(w, zoneId, this.spotIn(zoneId, w), 6);
     this.publish();
   }
 
   recall(workerId: string) {
     const w = this.worker(workerId);
     if (!w) return;
+    const g = this.gap;
+    const staged = g?.workerId === workerId && g.incidentId && !g.outcome ? g : null;
+    if (staged) this.decide(staged, "rappel");
     for (const i of this.incidents) {
-      if (i.kind === "hors-zone" && i.subjectId === workerId && i.status !== "close") {
+      const own = i.kind === "hors-zone" || i.id === staged?.incidentId;
+      if (own && i.subjectId === workerId && i.status !== "close") {
         this.patch(i.id, { status: "en-cours", note: `Vous avez rappelé ${w.def.name}` });
       }
     }
@@ -478,6 +639,8 @@ export class Sim {
     this.guests = [];
     this.doorFree.clear();
     this.drill = null;
+    this.gap = null;
+    this.settled = 0;
     this.runSpeed = RUN;
     this.frozen = false;
     this.staffing = false;
@@ -487,25 +650,7 @@ export class Sim {
       taken.set(def.home, n + 1);
       const spots = ZONES[def.home].spots;
       const spot = spots[n % spots.length]!;
-      return {
-        def,
-        x: spot.x + (n >= spots.length ? 1.6 : 0),
-        z: spot.z,
-        heading: 0,
-        moving: false,
-        path: [],
-        speed: WALK,
-        wait: 4 + this.rand() * 14,
-        round: 0,
-        task: null,
-        zoneId: def.home,
-        breach: null,
-        granted: [],
-        post: def.home,
-        segments: def.day.map((s) => ({ ...s })),
-        penalty: 0,
-        off: def.absent === true,
-      };
+      return this.recruit(def, { x: spot.x + (n >= spots.length ? 1.6 : 0), z: spot.z });
     });
     this.incidents = [];
     const absent = this.workers.find((w) => w.def.absent);
@@ -525,12 +670,68 @@ export class Sim {
     }
   }
 
+  private recruit(def: Employee, at: Vec): LiveWorker {
+    return {
+      def,
+      x: at.x,
+      z: at.z,
+      heading: 0,
+      moving: false,
+      path: [],
+      speed: WALK,
+      wait: 4 + this.rand() * 14,
+      round: 0,
+      task: null,
+      zoneId: def.home,
+      breach: null,
+      granted: [],
+      post: def.home,
+      segments: def.day.map((s) => ({ ...s })),
+      penalty: 0,
+      off: def.absent === true,
+      extra: false,
+    };
+  }
+
   private after(seconds: number, run: () => void) {
     this.timers.push({ at: this.elapsed + seconds, run });
   }
 
   private pick<T>(list: readonly T[]): T {
     return list[Math.floor(this.rand() * list.length)]!;
+  }
+
+  /** Somewhere to stand in a zone. In the staffing test, never where someone else already is. */
+  private spotIn(zoneId: ZoneId, self: LiveWorker): Vec {
+    const { spots, pool } = ZONES[zoneId];
+    if (!this.staffing) return this.pick(spots);
+    const taken = this.workers
+      .filter((w) => w !== self && !w.off)
+      .map((w): Vec => w.path.at(-1) ?? w);
+    const dry = (p: Vec) =>
+      !pool ||
+      p.x < pool.rect.x0 - 0.6 ||
+      p.x > pool.rect.x1 + 0.6 ||
+      p.z < pool.rect.z0 - 0.6 ||
+      p.z > pool.rect.z1 + 0.6;
+    const free = (list: readonly Vec[]) =>
+      list.filter(
+        (p) =>
+          zoneAt(p) === zoneId &&
+          dry(p) &&
+          taken.every((o) => Math.hypot(o.x - p.x, o.z - p.z) > 1.3),
+      );
+    const usual = free(spots);
+    if (usual.length > 0) return this.pick(usual);
+    const beside = free(
+      [1.6, -1.6, 3.2, -3.2].flatMap((d) =>
+        spots.flatMap((s) => [
+          { x: s.x + d, z: s.z },
+          { x: s.x, z: s.z + d },
+        ]),
+      ),
+    );
+    return beside[0] ?? this.pick(spots);
   }
 
   private incident(id: string) {
@@ -626,6 +827,11 @@ export class Sim {
       return this.coverage()
         .filter((c) => c.state === "manque" || c.state === "vide")
         .map((c) => c.zoneId);
+    }
+    if (this.gap) {
+      if (this.gap.incidentId === null) return [];
+      const empty = this.coverage().filter((c) => c.state === "vide");
+      return empty.map((c) => c.zoneId);
     }
     if (this.drill && this.drill.marks.alerte === undefined) return [];
     return this.incidents
@@ -764,6 +970,72 @@ export class Sim {
     if (arrived !== undefined && drill.t >= arrived + 8 && emptied) this.mark("fin");
   }
 
+  // --- staff scenes ----------------------------------------------------------
+
+  private decide(g: Gap, outcome: NonNullable<Gap["outcome"]>) {
+    g.outcome = outcome;
+    g.marks.decision = g.t;
+    g.on = false;
+  }
+
+  private leaveSite(w: LiveWorker) {
+    w.task = { kind: "leave" };
+    w.path = [{ x: -66, z: w.z }];
+    w.speed = WALK;
+    w.moving = true;
+  }
+
+  /** Raises the alert of a staff scene, then watches it until the post is held again. */
+  private followGap(dt: number) {
+    const g = this.gap;
+    if (!g) return;
+    const w = this.worker(g.workerId)!;
+    if (w.task?.kind === "leave" && w.path.length === 0 && !w.off) {
+      w.off = true;
+      this.publish();
+    }
+    if (g.marks.fin !== undefined) return;
+    g.t += dt;
+    if (g.incidentId === null) {
+      const { alert, severity } = gapOf(g.kind);
+      let raised = this.incidents.find((i) => i.subjectId === g.workerId);
+      if (alert && w.path.length === 0) {
+        this.settled += dt;
+        if (this.settled >= alert.after) {
+          const { kind, title, detail, advice, zoneId, spot, confidence } = alert;
+          raised = this.raise(kind, {
+            title,
+            detail,
+            advice,
+            severity,
+            zoneId,
+            spot,
+            confidence,
+            jobs: [],
+            subjectId: g.workerId,
+          });
+        }
+      }
+      if (!raised) return;
+      g.incidentId = raised.id;
+      g.marks.alerte = g.t;
+      this.publish();
+      return;
+    }
+    if (!g.outcome) return;
+    const awaited = g.outcome === "remplace" ? this.worker(g.standInId!)! : w;
+    if (awaited.task !== null) return;
+    g.marks.fin = g.t;
+    this.patch(g.incidentId, {
+      status: "close",
+      note:
+        g.outcome === "remplace"
+          ? `${awaited.def.name} a pris la relève`
+          : `${w.def.name} a repris son poste`,
+    });
+    this.publish();
+  }
+
   private patch(id: string, change: Partial<Incident> & { note?: string }) {
     const { note, ...rest } = change;
     this.incidents = this.incidents.map((i) =>
@@ -806,7 +1078,8 @@ export class Sim {
       w.moving ||
       w.task?.kind === "respond" ||
       w.task?.kind === "breach" ||
-      w.task?.kind === "leave"
+      w.task?.kind === "leave" ||
+      (this.gap?.on && this.gap.workerId === w.def.id)
     )
       return;
     if (this.onBreak(w)) return;
@@ -815,7 +1088,7 @@ export class Sim {
     const rounds = w.post === w.def.home ? w.def.rounds : [w.post];
     w.round = (w.round + 1) % rounds.length;
     const zoneId = rounds[w.round]!;
-    this.send(w, zoneId, this.pick(ZONES[zoneId].spots), WALK);
+    this.send(w, zoneId, this.spotIn(zoneId, w), WALK);
   }
 
   private arrived(w: LiveWorker) {
@@ -974,6 +1247,18 @@ export class Sim {
     });
   }
 
+  /** People of a trade who can leave their own post for another one, closest first. */
+  private spares(job: Job, zoneId: ZoneId, coverage: Coverage[]): LiveWorker[] {
+    const metres = (w: LiveWorker) => pathLength(w, route(w, zoneId, ZONES[zoneId].spots[0]!));
+    return this.workers
+      .filter((w) => {
+        if (w.def.job !== job || w.off || w.task || w.breach || w.post === zoneId) return false;
+        const own = coverage.find((o) => o.zoneId === w.post);
+        return !own || own.guards > own.needed;
+      })
+      .sort((a, b) => metres(a) - metres(b));
+  }
+
   private suggestions(coverage: Coverage[]): Suggestion[] {
     const out: Suggestion[] = [];
     for (const i of this.incidents) {
@@ -1017,18 +1302,7 @@ export class Sim {
           w.def.job === "maitre-nageur" && !w.off && w.post === c.zoneId && zoneAt(w) !== c.zoneId,
       );
       if (coming) continue;
-      const spare = this.workers
-        .filter((w) => {
-          if (w.def.job !== "maitre-nageur" || w.off || w.task || w.breach || w.post === c.zoneId)
-            return false;
-          const own = coverage.find((o) => o.zoneId === w.post);
-          return !own || own.guards > own.needed;
-        })
-        .sort(
-          (a, b) =>
-            pathLength(a, route(a, c.zoneId, zone.spots[0]!)) -
-            pathLength(b, route(b, c.zoneId, zone.spots[0]!)),
-        )[0];
+      const spare = this.spares("maitre-nageur", c.zoneId, coverage)[0];
       if (!spare) continue;
       out.push({
         id: `renfort-${c.zoneId}`,
@@ -1047,6 +1321,7 @@ export class Sim {
   private status(w: LiveWorker): WorkerStatus {
     if (w.off) return "absent";
     if (w.breach) return "hors-zone";
+    if (this.strays(w)) return "ecart";
     if (w.task?.kind === "respond") return "en-mission";
     if (this.onBreak(w)) return "pause";
     if (w.zoneId === null || w.task?.kind === "cover" || w.task?.kind === "return")
@@ -1072,6 +1347,7 @@ export class Sim {
           segments: w.segments.map((s) => ({ ...s })),
           score: w.def.score.punctuality + zoneScore + w.def.score.tasks,
           zoneScore,
+          extra: w.extra,
         };
       }),
       incidents: this.incidents,
@@ -1080,6 +1356,7 @@ export class Sim {
       visitors:
         POOL_IDS.reduce((n, id) => n + this.swimmers[id], 0) + (this.night ? 0 : DRY_VISITORS),
       drill: this.drill ? { ...this.drill, marks: { ...this.drill.marks } } : null,
+      gap: this.gap ? { ...this.gap, marks: { ...this.gap.marks } } : null,
       evacuation:
         this.guests.length === 0
           ? null

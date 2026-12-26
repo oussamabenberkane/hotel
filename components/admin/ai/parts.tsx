@@ -24,6 +24,7 @@ export const workerStatusLabel: Record<WorkerStatus, string> = {
   pause: "En pause",
   absent: "Absent",
   "hors-zone": "Hors de sa zone",
+  ecart: "À vérifier",
 };
 export const workerStatusTone: Record<WorkerStatus, Tone> = {
   "en-poste": "green",
@@ -32,6 +33,12 @@ export const workerStatusTone: Record<WorkerStatus, Tone> = {
   pause: "violet",
   absent: "rose",
   "hors-zone": "rose",
+  ecart: "amber",
+};
+
+export const seconds = (n: number) => {
+  const s = Math.round(n);
+  return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, "0")} s`;
 };
 
 export function SeverityBadge({ severity }: { severity: Severity }) {

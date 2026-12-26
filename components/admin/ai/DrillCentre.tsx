@@ -1,23 +1,24 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { PARK_CAPACITY } from "@/lib/ai/advice";
-import { drillTimes, Sim, type Drill, type DrillStep } from "@/lib/ai/engine";
+import { drillTimes, MAX_EXTRA, Sim, type Drill, type DrillStep } from "@/lib/ai/engine";
 import { DRILLS, SCRIPTED, type DrillKind } from "@/lib/ai/incidents";
+import { POOL_IDS, ZONES, type PoolId } from "@/lib/ai/site-plan";
 import { RowChart, type Row, type Series } from "../charts/Charts";
-import { PauseIcon, PlayIcon } from "../icons";
+import { CloseIcon, PauseIcon, PlayIcon, PlusIcon } from "../icons";
 import { Panel } from "../ui";
-import { PoolRow, SeverityBadge, Suggestions } from "./parts";
+import { Analysis } from "./Analysis";
+import { PoolRow, seconds, SeverityBadge, Suggestions } from "./parts";
 import { SiteView } from "./SiteView";
+import { StaffGaps } from "./StaffGaps";
+import { useAiUi } from "./ui-state";
 import { useSim } from "./useSim";
+import { alertSpeech, hush, speak } from "./voice";
+import { VoiceButton } from "./VoiceButton";
 
 /** The drills have their own simulation, so the live day and its alerts are left alone. */
 const stage = new Sim();
-
-const seconds = (n: number) => {
-  const s = Math.round(n);
-  return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, "0")} s`;
-};
 
 /** These dangers are over when everyone is out; for the others what counts is when help arrives. */
 const CROWD: readonly DrillKind[] = ["evacuation", "orage", "fuite-chlore"];
@@ -54,7 +55,7 @@ const segment =
   "cursor-pointer rounded-lg px-3.5 py-1.5 text-sm font-semibold aria-pressed:bg-[var(--a-navy)] aria-pressed:text-white";
 
 export function DrillCentre() {
-  const [tab, setTab] = useState<"dangers" | "effectif">("dangers");
+  const [tab, setTab] = useState<"dangers" | "effectif" | "ecarts">("dangers");
 
   useEffect(() => {
     // The plan also moves the simulation; this keeps the timer going if it cannot be drawn.
@@ -71,7 +72,7 @@ export function DrillCentre() {
       <div
         role="group"
         aria-label="Type de simulation"
-        className="mb-5 flex w-fit rounded-xl border border-[var(--a-line)] bg-white p-1"
+        className="mb-5 flex w-fit max-w-full flex-wrap rounded-xl border border-[var(--a-line)] bg-white p-1"
       >
         <button
           type="button"
@@ -96,8 +97,26 @@ export function DrillCentre() {
         >
           Tester votre effectif
         </button>
+        <button
+          type="button"
+          className={segment}
+          aria-pressed={tab === "ecarts"}
+          onClick={() => {
+            stage.speed = 1;
+            stage.reset();
+            setTab("ecarts");
+          }}
+        >
+          Écarts du personnel
+        </button>
       </div>
-      {tab === "dangers" ? <Dangers /> : <Staffing />}
+      {tab === "dangers" ? (
+        <Dangers />
+      ) : tab === "effectif" ? (
+        <Staffing />
+      ) : (
+        <StaffGaps stage={stage} />
+      )}
     </>
   );
 }
@@ -112,6 +131,16 @@ function Dangers() {
   const { drill, evacuation } = s;
   const incident = drill ? (s.incidents.find((i) => i.id === drill.incidentId) ?? null) : null;
   const done = drill?.marks.fin !== undefined;
+
+  // With the AI, the alert is spoken at the moment it is given.
+  const { voice } = useAiUi();
+  const alerted = drill?.ai === true && drill.marks.alerte !== undefined;
+  const spoken = useRef(false);
+  useEffect(() => {
+    if (alerted && !spoken.current && voice && incident) speak(alertSpeech(incident));
+    spoken.current = alerted;
+  }, [alerted, voice, incident]);
+  useEffect(() => hush, []);
 
   const times = useMemo(
     () => ({ with: drillTimes(kind, true), without: drillTimes(kind, false) }),
@@ -133,6 +162,8 @@ function Dangers() {
     setAi(nextAi);
     setSpeed(pace);
     setPaused(false);
+    hush();
+    spoken.current = false;
     stage.speed = pace;
     stage.startDrill(nextKind, nextAi);
   }
@@ -202,6 +233,7 @@ function Dangers() {
                 </button>
               ))}
             </div>
+            <VoiceButton />
             <p
               className="font-display text-accent-800 ml-auto text-3xl font-bold"
               role="timer"
@@ -273,23 +305,30 @@ function Dangers() {
         </Panel>
       </div>
 
-      <Panel title="Choisir un danger" flush>
-        <ul className="divide-y divide-[var(--a-line-soft)]">
-          {DRILLS.map((d) => (
-            <li key={d.kind}>
-              <button
-                type="button"
-                aria-pressed={d.kind === kind}
-                className="flex w-full cursor-pointer items-center justify-between gap-3 px-5 py-3 text-left font-semibold hover:bg-[#f6fafc] aria-pressed:bg-[#ebf7fb]"
-                onClick={() => play(d.kind, ai)}
-              >
-                {SCRIPTED[d.kind].cue}
-                <SeverityBadge severity={SCRIPTED[d.kind].severity} />
-              </button>
-            </li>
-          ))}
-        </ul>
-      </Panel>
+      <div className="grid gap-5">
+        {incident ? (
+          <div className="a-panel p-1.5">
+            <Analysis incident={incident} source={stage} />
+          </div>
+        ) : null}
+        <Panel title="Choisir un danger" flush>
+          <ul className="divide-y divide-[var(--a-line-soft)]">
+            {DRILLS.map((d) => (
+              <li key={d.kind}>
+                <button
+                  type="button"
+                  aria-pressed={d.kind === kind}
+                  className="flex w-full cursor-pointer items-center justify-between gap-3 px-5 py-3 text-left font-semibold hover:bg-[#f6fafc] aria-pressed:bg-[#ebf7fb]"
+                  onClick={() => play(d.kind, ai)}
+                >
+                  {SCRIPTED[d.kind].cue}
+                  <SeverityBadge severity={SCRIPTED[d.kind].severity} />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </Panel>
+      </div>
     </div>
   );
 }
@@ -299,7 +338,8 @@ const USUAL = 212;
 function Staffing() {
   const s = useSim(stage);
   const [visitors, setVisitors] = useState(USUAL);
-  const guards = stage.workers.filter((w) => w.def.job === "maitre-nageur");
+  const guards = stage.workers.filter((w) => w.def.job === "maitre-nageur" && !w.extra);
+  const extras = s.workers.filter((w) => w.extra);
   const weak = s.coverage.filter((c) => c.state === "manque" || c.state === "vide").length;
 
   return (
@@ -377,6 +417,52 @@ function Staffing() {
               })}
             </ul>
           </fieldset>
+          <fieldset className="mt-5">
+            <legend className="font-semibold">Renforts ajoutés</legend>
+            {extras.length > 0 ? (
+              <ul className="mt-1.5 grid gap-2">
+                {extras.map((w) => (
+                  <li key={w.id} className="flex items-center gap-2">
+                    <span className="w-18 shrink-0">{w.name}</span>
+                    <select
+                      className="a-input min-w-0 flex-1"
+                      aria-label={`Bassin surveillé par ${w.name}`}
+                      value={w.post}
+                      onChange={(event) => stage.cover(w.id, event.target.value as PoolId)}
+                    >
+                      {POOL_IDS.map((id) => (
+                        <option key={id} value={id}>
+                          {ZONES[id].name}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      className="text-ink-muted cursor-pointer rounded-lg p-2 hover:bg-[#e6f0f4]"
+                      onClick={() => stage.removeGuard(w.id)}
+                    >
+                      <CloseIcon className="size-4" />
+                      <span className="sr-only">Retirer {w.name}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            <button
+              type="button"
+              className="a-btn a-btn-primary a-btn-sm mt-2.5"
+              disabled={extras.length >= MAX_EXTRA}
+              onClick={() => stage.addGuard()}
+            >
+              <PlusIcon className="size-4" />
+              Ajouter un maître-nageur
+            </button>
+            <p className="text-ink-muted mt-1.5 text-sm">
+              {extras.length >= MAX_EXTRA
+                ? `Maximum atteint : ${MAX_EXTRA} renforts.`
+                : "Placé au bassin qui en a le plus besoin. Vous pouvez ensuite changer de bassin."}
+            </p>
+          </fieldset>
           <button
             type="button"
             className="a-btn a-btn-secondary a-btn-sm mt-4"
@@ -394,7 +480,7 @@ function Staffing() {
             items={s.suggestions}
             empty={
               weak > 0
-                ? "Aucun maître-nageur n’est disponible. Appelez du renfort ou limitez les entrées."
+                ? "Aucun maître-nageur n’est disponible. Ajoutez un renfort ou limitez les entrées."
                 : "Rien à changer avec cette équipe."
             }
           />

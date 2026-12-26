@@ -20,6 +20,7 @@ import type { ViewSide } from "./scene";
 import { SiteView } from "./SiteView";
 import { setAiUi, togglePresenter, useAiUi } from "./ui-state";
 import { useSim } from "./useSim";
+import { VoiceButton } from "./VoiceButton";
 
 const SIDES: { value: ViewSide; label: string }[] = [
   { value: "tout", label: "Tout" },
@@ -75,6 +76,7 @@ export function LiveCentre() {
                 </button>
               ))}
             </div>
+            <VoiceButton />
             <button
               type="button"
               className="a-btn a-btn-secondary"
