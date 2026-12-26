@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { formatClock, sim } from "@/lib/ai/engine";
-import type { Incident } from "@/lib/ai/incidents";
+import { formatClock, sim, type Sim } from "@/lib/ai/engine";
+import { SCRIPTED, type Incident, type ScriptedKind } from "@/lib/ai/incidents";
 import { ZONE_LIST, ZONES } from "@/lib/ai/site-plan";
 import { CloseIcon, MinusIcon, PlusIcon } from "../icons";
 import type { SiteScene, Tracked, ViewSide } from "./scene";
@@ -14,12 +14,18 @@ export function SiteView({
   side,
   workerId,
   incident,
+  source = sim,
+  live = true,
 }: {
   side: ViewSide;
   workerId: string | null;
   incident: Incident | null;
+  /** The owner's live day by default; the drills play their own simulation. */
+  source?: Sim;
+  /** Employees can be picked and the camera closed: only in the live view. */
+  live?: boolean;
 }) {
-  const { workers, clock, night } = useSim();
+  const { workers, clock, night } = useSim(source);
   const canvas = useRef<HTMLCanvasElement>(null);
   const feed = useRef<HTMLDivElement>(null);
   const boxes = useRef<HTMLDivElement>(null);
@@ -30,15 +36,15 @@ export function SiteView({
   useEffect(() => {
     const el = canvas.current;
     if (!el) return;
-    let live: SiteScene | null = null;
+    let made: SiteScene | null = null;
     let gone = false;
-    const observer = new ResizeObserver(() => live?.resize());
+    const observer = new ResizeObserver(() => made?.resize());
     import("./scene")
       .then(({ SiteScene }) => {
         if (gone) return;
-        live = new SiteScene(el, sim, labels.current);
+        made = new SiteScene(el, source, labels.current);
         observer.observe(el.parentElement!);
-        setScene(live);
+        setScene(made);
       })
       .catch(() => {
         if (!gone) setFailed(true);
@@ -46,19 +52,24 @@ export function SiteView({
     return () => {
       gone = true;
       observer.disconnect();
-      live?.dispose();
+      made?.dispose();
     };
-  }, []);
+  }, [source]);
 
   const incidentId = incident?.id ?? null;
   const spotX = incident?.spot.x;
   const spotZ = incident?.spot.z;
+  const wide =
+    incident && incident.kind in SCRIPTED
+      ? SCRIPTED[incident.kind as ScriptedKind].wide
+      : undefined;
 
   useEffect(() => {
     if (!scene) return;
-    if (spotX !== undefined && spotZ !== undefined) scene.focus({ x: spotX, z: spotZ });
+    if (wide) scene.view(wide);
+    else if (spotX !== undefined && spotZ !== undefined) scene.focus({ x: spotX, z: spotZ });
     else scene.view(side);
-  }, [scene, side, incidentId, spotX, spotZ]);
+  }, [scene, side, incidentId, spotX, spotZ, wide]);
 
   useEffect(() => {
     scene?.setSelection(workerId, incidentId);
@@ -100,6 +111,7 @@ export function SiteView({
         role="img"
         aria-label="Plan en relief de l’hôtel et du parc, avec la position des employés. La liste sous le plan donne les mêmes informations."
         onClick={(event) => {
+          if (!live) return;
           const box = event.currentTarget.getBoundingClientRect();
           const id = scene?.pick(event.clientX - box.left, event.clientY - box.top);
           if (id) setAiUi({ workerId: id === workerId ? null : id });
@@ -175,14 +187,16 @@ export function SiteView({
             </span>
             <span className="flex items-center gap-2">
               {formatClock(clock)}
-              <button
-                type="button"
-                className="cursor-pointer rounded-md p-1 hover:bg-white/15"
-                onClick={() => dismissAlert(incident.id)}
-              >
-                <CloseIcon className="size-4" />
-                <span className="sr-only">Fermer la caméra</span>
-              </button>
+              {live ? (
+                <button
+                  type="button"
+                  className="cursor-pointer rounded-md p-1 hover:bg-white/15"
+                  onClick={() => dismissAlert(incident.id)}
+                >
+                  <CloseIcon className="size-4" />
+                  <span className="sr-only">Fermer la caméra</span>
+                </button>
+              ) : null}
             </span>
           </div>
           <div ref={feed} className="relative h-52 overflow-hidden max-sm:h-40">

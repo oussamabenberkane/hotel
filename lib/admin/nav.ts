@@ -17,7 +17,8 @@ export type AdminNavItem = {
     | "bell"
     | "chat"
     | "trend"
-    | "bulb";
+    | "bulb"
+    | "play";
   /** Hidden for roles without this permission (the server enforces it anyway). */
   permission?: Permission;
   /** Match nested routes too. */
@@ -41,6 +42,13 @@ export const ADMIN_NAV: AdminNavGroup[] = [
         icon: "bell",
         permission: "ai.view",
         badge: "aiAlerts",
+        ai: true,
+      },
+      {
+        href: "/admin/ia/simulations",
+        label: "Simulations",
+        icon: "play",
+        permission: "ai.view",
         ai: true,
       },
       { href: "/admin/equipe", label: "Équipe", icon: "users", permission: "users.manage" },

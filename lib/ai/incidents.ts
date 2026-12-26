@@ -1,5 +1,5 @@
 import type { Job } from "./cast";
-import type { Vec, ZoneId } from "./site-plan";
+import type { PoolId, Side, Vec, ZoneId } from "./site-plan";
 
 export type Severity = "critique" | "urgent" | "surveiller";
 
@@ -16,7 +16,12 @@ export type ScriptedKind =
   | "intrusion"
   | "fumee"
   | "issue-bloquee"
-  | "objet";
+  | "objet"
+  | "fuite-chlore"
+  | "enfant-perdu"
+  | "malaise"
+  | "orage"
+  | "evacuation";
 
 /** Alerts the zone, coverage and attendance rules raise by themselves. */
 export type RuleKind = "hors-zone" | "couverture" | "absence" | "pause-longue";
@@ -36,6 +41,16 @@ export type IncidentDef = {
   /** Who is qualified to go, most suitable first. */
   jobs: Job[];
   confidence: number;
+  /** Where the person sent must stand, when it is not next to the danger (smoke, gas). */
+  meet?: { zoneId: ZoneId; spot: Vec };
+  /** Pools emptied as soon as the alert is sent. */
+  clears?: PoolId[];
+  /** Zones shown as closed on the plan. */
+  closes?: ZoneId[];
+  /** The danger spreads over the site: show the whole side instead of a close-up. */
+  wide?: Side;
+  /** What earlier cameras saw, minutes before the alert. */
+  trace?: { zoneId: ZoneId; ago: number; text: string }[];
 };
 
 export const SCRIPTED: Record<ScriptedKind, IncidentDef> = {
@@ -187,7 +202,180 @@ export const SCRIPTED: Record<ScriptedKind, IncidentDef> = {
     jobs: ["reception", "securite"],
     confidence: 87,
   },
+  "fuite-chlore": {
+    title: "Fuite de chlore au local technique",
+    cue: "Fuite de chlore",
+    group: "Accès et feu",
+    severity: "critique",
+    zoneId: "technique",
+    spot: { x: 55, z: 9.5 },
+    detail: "Un nuage jaune se forme près des cuves et avance vers la piscine à courant.",
+    advice:
+      "Fermer la zone, vider la piscine à courant et appeler la protection civile (14). Personne n’entre sans masque.",
+    jobs: ["technicien", "securite"],
+    confidence: 92,
+    meet: { zoneId: "riviere", spot: { x: 44.8, z: 8 } },
+    clears: ["riviere"],
+    closes: ["technique", "riviere"],
+    wide: "parc",
+  },
+  "enfant-perdu": {
+    title: "Enfant perdu, retrouvé par les caméras",
+    cue: "Enfant perdu",
+    group: "Personnes",
+    severity: "urgent",
+    zoneId: "riviere",
+    spot: { x: 44, z: 19.6 },
+    detail:
+      "Un père cherche son fils de 6 ans, en maillot orange. Les caméras ont retracé son chemin : il est seul au bord de la piscine à courant.",
+    advice: "Envoyer quelqu’un auprès de l’enfant et prévenir le père à l’entrée du parc.",
+    jobs: ["securite", "maitre-nageur"],
+    confidence: 94,
+    wide: "parc",
+    trace: [
+      { zoneId: "accueil-parc", ago: 21, text: "à l’entrée avec son père" },
+      { zoneId: "grand-bassin", ago: 14, text: "au bord du grand bassin, encore accompagné" },
+      { zoneId: "toboggans", ago: 8, text: "seul dans la file des toboggans" },
+      { zoneId: "riviere", ago: 2, text: "seul au bord de la piscine à courant" },
+    ],
+  },
+  malaise: {
+    title: "Malaise sur un transat",
+    cue: "Malaise",
+    group: "Personnes",
+    severity: "critique",
+    zoneId: "grand-bassin",
+    spot: { x: 16.6, z: -14.5 },
+    detail:
+      "Une personne s’est affaissée et ne réagit plus depuis 10 secondes. Il fait 35 degrés, un coup de chaleur est probable.",
+    advice:
+      "Envoyer les premiers secours et dégager l’accès de l’ambulance : entrée du parc, promenade, puis bord du grand bassin.",
+    jobs: ["maitre-nageur"],
+    confidence: 90,
+  },
+  orage: {
+    title: "Orage en approche",
+    cue: "Orage",
+    group: "Eau",
+    severity: "critique",
+    zoneId: "grand-bassin",
+    spot: { x: 10, z: -7.4 },
+    detail:
+      "Des éclairs sont visibles au large et se rapprochent. L’orage peut arriver dans 12 minutes.",
+    advice:
+      "Faire sortir tout le monde de l’eau et fermer les toboggans jusqu’à la fin de l’orage.",
+    jobs: ["maitre-nageur"],
+    confidence: 96,
+    clears: ["grand-bassin", "toboggans", "bassin-enfants", "riviere"],
+    closes: ["grand-bassin", "toboggans", "bassin-enfants", "riviere"],
+    wide: "parc",
+  },
+  evacuation: {
+    title: "Incendie en cuisine, évacuation de l’hôtel",
+    cue: "Incendie et évacuation",
+    group: "Accès et feu",
+    severity: "critique",
+    zoneId: "cuisine",
+    spot: { x: -27, z: -23 },
+    detail:
+      "Le feu a pris en cuisine et la fumée gagne le restaurant. La sortie de secours du restaurant est bloquée par des cartons.",
+    advice:
+      "Évacuer l’hôtel par les portes principales vers la pelouse, couper le gaz et appeler la protection civile (14).",
+    jobs: ["securite", "technicien"],
+    confidence: 95,
+    meet: { zoneId: "restaurant", spot: { x: -20, z: -6 } },
+    closes: ["cuisine", "restaurant"],
+    wide: "hotel",
+  },
 };
+
+/** The dangers of the simulations page, with their timing assumptions in seconds. */
+export type DrillKind = Extract<
+  ScriptedKind,
+  | "enfant-eau"
+  | "nageur-immobile"
+  | "malaise"
+  | "chute"
+  | "bagarre"
+  | "enfant-perdu"
+  | "fuite-chlore"
+  | "orage"
+  | "evacuation"
+>;
+export type DrillDef = {
+  kind: DrillKind;
+  /** With the AI: time for the camera to be sure. */
+  sees: number;
+  /** Without it: time before someone notices, then to find and warn the right person. */
+  notices: number;
+  warns: number;
+  human: string;
+};
+export const DRILLS: readonly DrillDef[] = [
+  {
+    kind: "enfant-eau",
+    sees: 3,
+    notices: 45,
+    warns: 25,
+    human: "un parent s’en aperçoit après 45 secondes, puis appelle à l’aide",
+  },
+  {
+    kind: "nageur-immobile",
+    sees: 12,
+    notices: 70,
+    warns: 25,
+    human: "un autre nageur s’en aperçoit après 1 min 10, puis va chercher de l’aide",
+  },
+  {
+    kind: "malaise",
+    sees: 10,
+    notices: 80,
+    warns: 35,
+    human: "un voisin de transat croit la personne endormie pendant 1 min 20",
+  },
+  {
+    kind: "chute",
+    sees: 20,
+    notices: 40,
+    warns: 35,
+    human: "un visiteur voit la personne au sol après 40 secondes, puis cherche un maître-nageur",
+  },
+  {
+    kind: "bagarre",
+    sees: 4,
+    notices: 20,
+    warns: 50,
+    human: "un visiteur va prévenir la sécurité à l’entrée",
+  },
+  {
+    kind: "enfant-perdu",
+    sees: 12,
+    notices: 240,
+    warns: 60,
+    human: "deux employés font le tour du parc pendant 5 minutes",
+  },
+  {
+    kind: "fuite-chlore",
+    sees: 5,
+    notices: 120,
+    warns: 45,
+    human: "l’odeur est remarquée après 2 minutes",
+  },
+  {
+    kind: "orage",
+    sees: 10,
+    notices: 180,
+    warns: 60,
+    human: "l’orage est remarqué au premier coup de tonnerre, 3 minutes plus tard",
+  },
+  {
+    kind: "evacuation",
+    sees: 8,
+    notices: 75,
+    warns: 30,
+    human: "la fumée est vue en salle après 1 min 15 et 14 clients partent vers la sortie bloquée",
+  },
+];
 
 export const SCRIPT_GROUPS = ["Eau", "Personnes", "Accès et feu", "Objets"] as const;
 

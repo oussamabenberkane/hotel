@@ -1,13 +1,14 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
-import { sim } from "@/lib/ai/engine";
+import { useCallback, useSyncExternalStore } from "react";
+import { sim, type Sim } from "@/lib/ai/engine";
 
-// The server and the first client render both show the opening state of the demo.
-const opening = sim.getSnapshot();
-const getOpening = () => opening;
-
-/** The live state of the simulation. Re-renders about once a second, and at once on any event. */
-export function useSim() {
-  return useSyncExternalStore(sim.subscribe, sim.getSnapshot, getOpening);
+/**
+ * The live state of a simulation: the owner's day by default, or the separate one of the drills.
+ * Re-renders about once a simulated second, and at once on any event. The server and the first
+ * client render both show the opening state.
+ */
+export function useSim(source: Sim = sim) {
+  const opening = useCallback(() => source.opening, [source]);
+  return useSyncExternalStore(source.subscribe, source.getSnapshot, opening);
 }

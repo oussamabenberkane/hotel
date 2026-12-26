@@ -273,12 +273,32 @@ function wayOut(zone: Zone): Vec[] {
   return zone.via ? [...own, ...wayOut(ZONES[zone.via])] : [...own, { x: zone.door.x, z: 0 }];
 }
 
+/** The two passages between the hotel's south buildings, and the lawn where everyone gathers. */
+const PASSAGES = [-42.5, -27.5];
+export const ASSEMBLY = { x0: -56, x1: -17, z0: 21.5, z1: 26 };
+const passage = (x: number) =>
+  PASSAGES.reduce((a, b) => (Math.abs(b - x) < Math.abs(a - x) ? b : a));
+
+/** From inside a zone to a place on the lawn, by the main doors. */
+export function evacuationRoute(from: Vec, spot: Vec): Vec[] {
+  const here = zoneAt(from);
+  const start = here
+    ? [{ x: from.x, z: ZONES[here].lane }, ...wayOut(ZONES[here])]
+    : [{ x: from.x, z: 0 }];
+  const gap = passage(start.at(-1)!.x);
+  return [...start, { x: gap, z: 0 }, { x: gap, z: 20 }, spot];
+}
+
 /** Waypoints from a position to a spot of a zone, using doors, lanes and the promenade only. */
 export function route(from: Vec, to: ZoneId, target: Vec): Vec[] {
   const here = zoneAt(from);
   const dest = ZONES[to];
   const enter = [{ x: target.x, z: dest.lane }, target];
   if (here === to) return [{ x: from.x, z: dest.lane }, ...enter];
+  if (!here && from.z > ASSEMBLY.z0 - 2 && from.x < ASSEMBLY.x1 + 2) {
+    const gap = passage(from.x);
+    return [{ x: gap, z: 20 }, { x: gap, z: 0 }, ...wayOut(dest).reverse(), ...enter];
+  }
   if (!here) return [{ x: from.x, z: 0 }, ...wayOut(dest).reverse(), ...enter];
   const start = ZONES[here];
   const leave = { x: from.x, z: start.lane };

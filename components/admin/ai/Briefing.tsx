@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { PRICE_ADVICE, TOTAL_GAIN } from "@/lib/ai/advice";
+import { formatDA } from "@/lib/format";
 import { Panel } from "../ui";
 import { DemoDay, Suggestions } from "./parts";
 import { useSim } from "./useSim";
@@ -17,7 +19,7 @@ const NOTES = [
     link: "Maintenance",
   },
   {
-    text: "Trois changements de prix rapporteraient environ 104 000 DA cette semaine.",
+    text: `${PRICE_ADVICE.length} changements de prix rapporteraient environ ${formatDA(TOTAL_GAIN)} cette semaine.`,
     href: "/admin/ia/conseils",
     link: "Prix",
   },

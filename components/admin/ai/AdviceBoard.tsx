@@ -9,7 +9,9 @@ import {
   REVENUE,
   SATISFACTION,
   SPENDING_ALERTS,
+  TICKET_REVENUE,
   VIBRATION,
+  type PriceAdvice,
 } from "@/lib/ai/advice";
 import { PARK_URL } from "@/content/site";
 import { formatDA } from "@/lib/format";
@@ -27,13 +29,103 @@ const PUMP: Series[] = [
 ];
 const HAPPY: Series[] = [{ name: "Clients satisfaits", color: "#0a86ab" }];
 
+function PriceCard({
+  p,
+  onAccept,
+  onIgnore,
+}: {
+  p: PriceAdvice;
+  onAccept: () => void;
+  onIgnore: () => void;
+}) {
+  return (
+    <li className="grid gap-x-8 gap-y-4 px-5 py-5 lg:grid-cols-[14rem_minmax(0,1fr)_minmax(0,1fr)]">
+      <div>
+        <h3 className="text-accent-800 font-semibold">{p.what}</h3>
+        <p className="text-ink-muted text-sm">{p.when}</p>
+        <p className="mt-2">
+          <span className="text-ink-muted">
+            <span className="sr-only">Prix actuel : </span>
+            <s>{formatDA(p.from)}</s>
+          </span>
+          <span className="font-display text-accent-800 block text-2xl leading-tight font-bold">
+            <span className="sr-only">Prix conseillé : </span>
+            {formatDA(p.to)}
+          </span>
+        </p>
+        <p className="mt-1 text-sm font-semibold text-[#14532d]">{formatDA(p.gain)} de plus</p>
+      </div>
+      <div>
+        <h4 className="text-sm font-semibold">Pourquoi</h4>
+        <ul className="mt-1.5 grid list-disc gap-1.5 pl-4 text-sm marker:text-[var(--a-primary)]">
+          {p.reasons.map((r) => (
+            <li key={r}>{r}</li>
+          ))}
+        </ul>
+      </div>
+      <div className="text-sm">
+        <h4 className="font-semibold">Si vous acceptez</h4>
+        <p className="mt-0.5">{p.accept}</p>
+        <h4 className="mt-2.5 font-semibold">Si vous ne changez rien</h4>
+        <p className="text-ink-muted mt-0.5">{p.keep}</p>
+        {p.note ? (
+          <p className="mt-2.5 rounded-lg bg-[#fff9e8] px-3 py-2 text-[#6b4300]">{p.note}</p>
+        ) : null}
+        <div className="mt-3.5 flex gap-2">
+          <button type="button" className="a-btn a-btn-primary a-btn-sm" onClick={onAccept}>
+            Accepter
+          </button>
+          <button type="button" className="a-btn a-btn-quiet a-btn-sm" onClick={onIgnore}>
+            Ignorer
+          </button>
+        </div>
+      </div>
+    </li>
+  );
+}
+
+const PRICE_GROUPS = [
+  { value: "chambre", title: "Prix des chambres" },
+  { value: "billet", title: "Prix des billets du parc" },
+] as const;
+
 export function RevenueAdvice() {
   const toast = useToast();
   const [done, setDone] = useState<string[]>([]);
-  const left = PRICE_ADVICE.filter((p) => !done.includes(p.id));
   return (
-    <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_26rem]">
-      <div className="grid min-w-0 gap-5">
+    <div className="grid gap-5">
+      {PRICE_GROUPS.map((group) => {
+        const list = PRICE_ADVICE.filter((p) => p.group === group.value && !done.includes(p.id));
+        return (
+          <Panel
+            key={group.value}
+            title={group.title}
+            description="Rien ne change sans votre accord."
+            flush
+          >
+            {list.length === 0 ? (
+              <EmptyState title="Tous ces conseils sont traités" />
+            ) : (
+              <ul className="divide-y divide-[var(--a-line-soft)]">
+                {list.map((p) => (
+                  <PriceCard
+                    key={p.id}
+                    p={p}
+                    onAccept={() => {
+                      setDone((d) => [...d, p.id]);
+                      toast.success(
+                        "Conseil accepté. En démonstration, vos vrais prix ne changent pas.",
+                      );
+                    }}
+                    onIgnore={() => setDone((d) => [...d, p.id])}
+                  />
+                ))}
+              </ul>
+            )}
+          </Panel>
+        );
+      })}
+      <div className="grid gap-5 xl:grid-cols-2">
         <Panel
           title="Revenu de l’hôtel par nuit"
           description="Sept prochains jours, en milliers de dinars"
@@ -43,64 +135,31 @@ export function RevenueAdvice() {
             series={PRICES}
             max={1000}
             unit=" k DA"
-            title="Revenu prévu par nuit, avec les prix actuels et avec les conseils"
+            title="Revenu de l’hôtel par nuit, avec les prix actuels et avec les conseils"
           />
         </Panel>
-        <Panel title="Dépenses inhabituelles" flush>
-          <ul className="divide-y divide-[var(--a-line-soft)]">
-            {SPENDING_ALERTS.map((s) => (
-              <li key={s.id} className="px-5 py-4">
-                <p className="text-accent-800 font-semibold">{s.title}</p>
-                <p className="text-ink-muted text-sm">{s.why}</p>
-              </li>
-            ))}
-          </ul>
+        <Panel
+          title="Revenu des billets par jour"
+          description="Sept prochains jours, en milliers de dinars"
+        >
+          <BarChart
+            data={TICKET_REVENUE}
+            series={PRICES}
+            max={300}
+            unit=" k DA"
+            title="Revenu des billets par jour, avec les prix actuels et avec les conseils"
+          />
         </Panel>
       </div>
-      <Panel title="Prix conseillés" description="Rien ne change sans votre accord." flush>
-        {left.length === 0 ? (
-          <EmptyState title="Tous les conseils sont traités" />
-        ) : (
-          <ul className="divide-y divide-[var(--a-line-soft)]">
-            {left.map((p) => (
-              <li key={p.id} className="px-5 py-4">
-                <p className="text-accent-800 font-semibold">{p.what}</p>
-                <p className="text-ink-muted text-sm">{p.when}</p>
-                <p className="mt-2">
-                  <span className="text-ink-muted line-through">{formatDA(p.from)}</span>{" "}
-                  <span className="font-display text-accent-800 text-lg font-bold">
-                    {formatDA(p.to)}
-                  </span>
-                </p>
-                <p className="mt-1 text-sm">{p.why}</p>
-                <p className="mt-1 text-sm font-semibold text-[#14532d]">
-                  Environ {formatDA(p.gain)} de plus
-                </p>
-                <div className="mt-3 flex gap-2">
-                  <button
-                    type="button"
-                    className="a-btn a-btn-primary a-btn-sm"
-                    onClick={() => {
-                      setDone((d) => [...d, p.id]);
-                      toast.success(
-                        "Conseil accepté. En démonstration, vos vrais prix ne changent pas.",
-                      );
-                    }}
-                  >
-                    Accepter
-                  </button>
-                  <button
-                    type="button"
-                    className="a-btn a-btn-quiet a-btn-sm"
-                    onClick={() => setDone((d) => [...d, p.id])}
-                  >
-                    Ignorer
-                  </button>
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
+      <Panel title="Dépenses inhabituelles" flush>
+        <ul className="divide-y divide-[var(--a-line-soft)]">
+          {SPENDING_ALERTS.map((s) => (
+            <li key={s.id} className="px-5 py-4">
+              <p className="text-accent-800 font-semibold">{s.title}</p>
+              <p className="text-ink-muted text-sm">{s.why}</p>
+            </li>
+          ))}
+        </ul>
       </Panel>
     </div>
   );

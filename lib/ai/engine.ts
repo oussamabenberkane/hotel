@@ -1,13 +1,17 @@
 import { DEMO_START, EMPLOYEES, h, type Employee, type Segment } from "./cast";
 import {
+  DRILLS,
   SCRIPTED,
   severityRank,
+  type DrillKind,
   type Incident,
   type IncidentKind,
   type ScriptedKind,
   type Severity,
 } from "./incidents";
 import {
+  ASSEMBLY,
+  evacuationRoute,
   pathLength,
   POOL_IDS,
   route,
@@ -32,6 +36,7 @@ type Task =
   | { kind: "cover"; zoneId: ZoneId }
   | { kind: "breach" }
   | { kind: "return" }
+  | { kind: "leave" }
   | null;
 
 export type LiveWorker = {
@@ -53,6 +58,33 @@ export type LiveWorker = {
   post: ZoneId;
   segments: Segment[];
   penalty: number;
+  /** Not on site: absent today, or taken off the team in the staffing test. */
+  off: boolean;
+};
+
+/** A guest leaving the hotel during an evacuation. */
+export type Guest = {
+  x: number;
+  z: number;
+  path: Vec[];
+  speed: number;
+  /** Seconds before they react. */
+  wait: number;
+  /** The door they must go through, one person at a time. */
+  door: Vec;
+  state: "dedans" | "dehors" | "sauf";
+  /** Goes to the blocked exit first. */
+  detour: boolean;
+};
+
+export type DrillStep = "debut" | "repere" | "alerte" | "arrivee" | "fin";
+export type Drill = {
+  kind: DrillKind;
+  ai: boolean;
+  /** Seconds since the danger began. */
+  t: number;
+  marks: Partial<Record<DrillStep, number>>;
+  incidentId: string;
 };
 
 export type WorkerView = {
@@ -97,11 +129,23 @@ export type Snapshot = {
   coverage: Coverage[];
   suggestions: Suggestion[];
   visitors: number;
+  drill: Drill | null;
+  evacuation: { inside: number; walking: number; safe: number } | null;
 };
 
+/** Visitors on the decks, in the queues and on the promenade. */
+const DRY_VISITORS = 63;
 const CLOCK_RATE = 5 / 60; // one real second = five simulated seconds, in minutes
 const WALK = 3;
 const RUN = 8;
+/** In the drills people run at a believable speed, so the times mean something. */
+const REAL_RUN = 4;
+const BASE_SWIMMERS: Record<PoolId, number> = {
+  "grand-bassin": 58,
+  toboggans: 26,
+  "bassin-enfants": 34,
+  riviere: 31,
+};
 
 /** Small seeded generator, so every presentation starts the same way. */
 function rng(seed: number) {
@@ -124,12 +168,11 @@ export class Sim {
   incidents: Incident[] = [];
   clock = DEMO_START;
   night = false;
-  swimmers: Record<PoolId, number> = {
-    "grand-bassin": 58,
-    toboggans: 26,
-    "bassin-enfants": 34,
-    riviere: 31,
-  };
+  swimmers: Record<PoolId, number> = { ...BASE_SWIMMERS };
+  guests: Guest[] = [];
+  drill: Drill | null = null;
+  /** 0 pauses the simulation; more than 1 plays it faster. */
+  speed = 1;
 
   private rand = rng(7);
   private listeners = new Set<() => void>();
@@ -140,11 +183,20 @@ export class Sim {
   private ignored = new Set<string>();
   private timers: { at: number; run: () => void }[] = [];
   private elapsed = 0;
+  private targets: Partial<Record<PoolId, number>> = {};
+  private flow = 0;
+  private doorFree = new Map<number, number>();
+  private runSpeed = RUN;
+  /** The staffing test sets the number of swimmers itself. */
+  private frozen = false;
   private snapshot: Snapshot;
+  private staffing = false;
+  /** The state before anything moves: what the server renders. */
+  readonly opening: Snapshot;
 
   constructor() {
     this.setup();
-    this.snapshot = this.build();
+    this.snapshot = this.opening = this.build();
   }
 
   // --- reading ------------------------------------------------------------
@@ -169,8 +221,7 @@ export class Sim {
       this.last = nowMs;
       return;
     }
-    let dt = Math.min((nowMs - this.last) / 1000, 1.2);
-    if (dt <= 0) return;
+    let dt = Math.min((nowMs - this.last) / 1000, 1.2) * this.speed;
     this.last = nowMs;
     while (dt > 0) {
       const step = Math.min(dt, 0.1);
@@ -182,7 +233,11 @@ export class Sim {
   step(dt: number) {
     this.elapsed += dt;
     this.clock += dt * CLOCK_RATE;
+    if (this.drill && this.drill.marks.fin === undefined) this.drill.t += dt;
     for (const w of this.workers) this.move(w, dt);
+    this.moveGuests(dt);
+    this.movePools(dt);
+    this.followDrill();
     const due = this.timers.filter((t) => t.at <= this.elapsed);
     if (due.length > 0) {
       this.timers = this.timers.filter((t) => t.at > this.elapsed);
@@ -207,16 +262,7 @@ export class Sim {
     const def = SCRIPTED[kind];
     if (this.incidents.some((i) => i.kind === kind && i.status !== "close")) return;
     if (kind === "apres-fermeture") this.setNight(true);
-    const incident = this.raise(kind, {
-      title: def.title,
-      detail: def.detail,
-      advice: def.advice,
-      severity: def.severity,
-      zoneId: def.zoneId,
-      spot: def.spot,
-      confidence: def.confidence,
-      jobs: def.jobs,
-    });
+    const incident = this.raiseScripted(kind);
     // Seconds count for a critical alert: the closest qualified person is told straight away.
     if (def.severity === "critique") {
       this.after(2.5, () => {
@@ -228,10 +274,53 @@ export class Sim {
     this.publish();
   }
 
+  /** Plays one danger from its first second, with or without the AI. Starts from a fresh day. */
+  startDrill(kind: DrillKind, ai: boolean) {
+    const def = DRILLS.find((d) => d.kind === kind)!;
+    this.setup();
+    this.runSpeed = REAL_RUN;
+    this.frozen = true;
+    this.incidents = [];
+    const incident = this.raiseScripted(kind);
+    const seen = ai ? def.sees : def.notices;
+    const told = seen + (ai ? 1 : def.warns);
+    this.drill = { kind, ai, t: 0, marks: { debut: 0 }, incidentId: incident.id };
+    this.after(seen, () => this.mark("repere"));
+    this.after(told, () => {
+      const live = this.incident(incident.id);
+      const best = live ? this.nearest(live) : undefined;
+      if (live && best) this.respond(live.id, best.def.id, ai);
+      this.mark("alerte");
+    });
+    this.publish();
+  }
+
+  /** Staffing test: who is on the team, and how many visitors come. */
+  startStaffing() {
+    this.setup();
+    this.staffing = true;
+    this.frozen = true;
+    this.incidents = [];
+    this.publish();
+  }
+  setPresent(workerId: string, present: boolean) {
+    const w = this.worker(workerId);
+    if (!w) return;
+    w.off = !present;
+    this.ignored.clear();
+    this.publish();
+  }
+  setVisitors(total: number) {
+    const base = POOL_IDS.reduce((n, id) => n + BASE_SWIMMERS[id], 0) + DRY_VISITORS;
+    for (const id of POOL_IDS) this.swimmers[id] = Math.round((BASE_SWIMMERS[id] * total) / base);
+    this.ignored.clear();
+    this.publish();
+  }
+
   /** Presenter's cue: an employee leaves the zones they may enter (A and B are fine, C is not). */
   triggerBreach(workerId = "walid", zoneId: ZoneId = "technique") {
     const w = this.worker(workerId);
-    if (!w || w.def.absent || w.task?.kind === "breach") return;
+    if (!w || w.off || w.task?.kind === "breach") return;
     w.task = { kind: "breach" };
     this.send(w, zoneId, ZONES[zoneId].spots[0]!, 5.5);
     this.publish();
@@ -263,7 +352,11 @@ export class Sim {
     if (!incident || !w || incident.status === "close" || incident.responderId) return;
     w.task = { kind: "respond", incidentId };
     w.breach = null;
-    this.send(w, incident.zoneId, this.beside(incident), RUN);
+    const def = this.scripted(incident);
+    if (def?.meet) this.send(w, def.meet.zoneId, def.meet.spot, this.runSpeed);
+    else this.send(w, incident.zoneId, this.beside(incident), this.runSpeed);
+    for (const id of def?.clears ?? []) this.targets[id] = 0;
+    if (incident.kind === "evacuation") this.evacuate(!this.drill || this.drill.ai);
     this.patch(incidentId, {
       status: "en-cours",
       responderId: workerId,
@@ -327,6 +420,8 @@ export class Sim {
       responder.task = { kind: "return" };
       this.send(responder, responder.post, this.pick(ZONES[responder.post].spots), WALK);
     }
+    for (const id of this.scripted(incident)?.clears ?? []) this.targets[id] = BASE_SWIMMERS[id];
+    if (incident.kind === "evacuation") this.endEvacuation();
     if (incident.kind === "apres-fermeture") this.setNight(false);
     this.publish();
   }
@@ -353,7 +448,7 @@ export class Sim {
       .filter(
         (w) =>
           incident.jobs.includes(w.def.job) &&
-          !w.def.absent &&
+          !w.off &&
           w.def.id !== incident.subjectId &&
           w.task?.kind !== "respond" &&
           w.task?.kind !== "breach" &&
@@ -377,7 +472,15 @@ export class Sim {
     this.timers = [];
     this.ignored.clear();
     this.seq = 0;
-    this.swimmers = { "grand-bassin": 58, toboggans: 26, "bassin-enfants": 34, riviere: 31 };
+    this.swimmers = { ...BASE_SWIMMERS };
+    this.targets = {};
+    this.flow = 0;
+    this.guests = [];
+    this.doorFree.clear();
+    this.drill = null;
+    this.runSpeed = RUN;
+    this.frozen = false;
+    this.staffing = false;
     const taken = new Map<ZoneId, number>();
     this.workers = EMPLOYEES.map((def) => {
       const n = taken.get(def.home) ?? 0;
@@ -401,6 +504,7 @@ export class Sim {
         post: def.home,
         segments: def.day.map((s) => ({ ...s })),
         penalty: 0,
+        off: def.absent === true,
       };
     });
     this.incidents = [];
@@ -456,6 +560,7 @@ export class Sim {
 
   private setNight(night: boolean) {
     this.night = night;
+    this.targets = {};
     this.clock = night ? h(20, 12) : h(15);
     this.swimmers = night
       ? { "grand-bassin": 0, toboggans: 0, "bassin-enfants": 0, riviere: 0 }
@@ -487,6 +592,178 @@ export class Sim {
     return incident;
   }
 
+  private scripted(incident: Incident) {
+    return incident.kind in SCRIPTED ? SCRIPTED[incident.kind as ScriptedKind] : undefined;
+  }
+
+  private raiseScripted(kind: ScriptedKind): Incident {
+    const { title, detail, advice, severity, zoneId, spot, confidence, jobs, trace } =
+      SCRIPTED[kind];
+    const incident = this.raise(kind, {
+      title,
+      detail,
+      advice,
+      severity,
+      zoneId,
+      spot,
+      confidence,
+      jobs,
+    });
+    if (!trace) return incident;
+    const seen = trace.map((t) => ({
+      at: incident.at - t.ago,
+      text: `${ZONES[t.zoneId].camera} : ${t.text}`,
+    }));
+    this.incidents = this.incidents.map((i) =>
+      i.id === incident.id ? { ...i, log: [...seen, ...i.log] } : i,
+    );
+    return incident;
+  }
+
+  /** Zones in red on the plan: closed by an alert or, in the staffing test, under-staffed. */
+  flaggedZones(): ZoneId[] {
+    if (this.staffing) {
+      return this.coverage()
+        .filter((c) => c.state === "manque" || c.state === "vide")
+        .map((c) => c.zoneId);
+    }
+    if (this.drill && this.drill.marks.alerte === undefined) return [];
+    return this.incidents
+      .filter((i) => i.status !== "close" && i.status !== "ouverte")
+      .flatMap((i) => this.scripted(i)?.closes ?? []);
+  }
+
+  // --- pools, evacuation, drills ---------------------------------------------
+
+  /** Pools empty (or fill up again) a few people at a time. */
+  private movePools(dt: number) {
+    this.flow += dt * 1.6;
+    const n = Math.floor(this.flow);
+    if (n === 0) return;
+    this.flow -= n;
+    for (const id of POOL_IDS) {
+      const target = this.targets[id];
+      if (target === undefined) continue;
+      const now = this.swimmers[id];
+      this.swimmers[id] = now > target ? Math.max(target, now - n) : Math.min(target, now + n);
+      if (target > 0 && this.swimmers[id] === target) delete this.targets[id];
+    }
+  }
+
+  private evacuate(guided: boolean) {
+    const crowd: [ZoneId, number][] = [
+      ["restaurant", 36],
+      ["chambres", 14],
+      ["reception", 10],
+      ["spa", 8],
+    ];
+    const lawn = () => ({
+      x: ASSEMBLY.x0 + this.rand() * (ASSEMBLY.x1 - ASSEMBLY.x0),
+      z: ASSEMBLY.z0 + this.rand() * (ASSEMBLY.z1 - ASSEMBLY.z0),
+    });
+    this.guests = crowd.flatMap(([zoneId, count]) => {
+      const { rect, door } = ZONES[zoneId];
+      return Array.from({ length: count }, (_, i): Guest => {
+        const corridor = zoneId === "chambres";
+        const x = corridor
+          ? door.x + (this.rand() - 0.5) * 3
+          : rect.x0 + 1.5 + this.rand() * (rect.x1 - rect.x0 - 3);
+        const z = rect.z0 + 1.5 + this.rand() * (rect.z1 - rect.z0 - 3);
+        // Nobody tells them the emergency exit is blocked: some walk there first, then turn back.
+        const detour = !guided && zoneId === "restaurant" && i < 14;
+        const out = evacuationRoute({ x, z }, lawn());
+        return {
+          x,
+          z,
+          path: detour ? [{ x: -19.6, z: -10 }, ...out] : out,
+          speed: 1.4 + this.rand() * 0.5,
+          wait: this.rand() * (guided ? 5 : 16),
+          door,
+          state: "dedans",
+          detour,
+        };
+      });
+    });
+    for (const w of this.workers) {
+      if (w.off || w.task?.kind === "respond" || !w.zoneId || ZONES[w.zoneId].side !== "hotel")
+        continue;
+      w.task = { kind: "leave" };
+      w.path = evacuationRoute(w, lawn());
+      w.speed = 2.2;
+      w.moving = true;
+    }
+  }
+
+  private endEvacuation() {
+    this.guests = [];
+    for (const w of this.workers) {
+      if (w.task?.kind !== "leave") continue;
+      w.task = { kind: "return" };
+      this.send(w, w.post, this.pick(ZONES[w.post].spots), WALK);
+    }
+  }
+
+  private moveGuests(dt: number) {
+    for (const g of this.guests) {
+      if (g.state === "sauf") continue;
+      if (g.wait > 0) {
+        g.wait -= dt;
+        continue;
+      }
+      const next = g.path[0];
+      if (!next) {
+        g.state = "sauf";
+        continue;
+      }
+      const dx = next.x - g.x;
+      const dz = next.z - g.z;
+      const dist = Math.hypot(dx, dz);
+      const step = g.speed * dt;
+      if (dist > step) {
+        g.x += (dx / dist) * step;
+        g.z += (dz / dist) * step;
+        continue;
+      }
+      if (next === g.path[0] && next.x === g.door.x && next.z === g.door.z) {
+        // A door lets one person through at a time.
+        const free = this.doorFree.get(g.door.x) ?? 0;
+        if (this.elapsed < free) continue;
+        this.doorFree.set(g.door.x, this.elapsed + 0.75);
+        g.state = "dehors";
+      }
+      g.x = next.x;
+      g.z = next.z;
+      g.path.shift();
+      if (g.detour) {
+        g.detour = false;
+        g.wait = 7; // finds the boxes in front of the exit
+      }
+    }
+  }
+
+  private mark(step: DrillStep) {
+    if (!this.drill || this.drill.marks[step] !== undefined) return;
+    this.drill.marks[step] = this.drill.t;
+    this.publish();
+  }
+
+  /** Watches a drill until everyone is safe. */
+  private followDrill() {
+    const { drill } = this;
+    if (!drill || drill.marks.alerte === undefined || drill.marks.fin !== undefined) return;
+    if (drill.kind === "evacuation") {
+      if (this.guests.length === 0) return;
+      if (this.guests.every((g) => g.state !== "dedans")) this.mark("arrivee");
+      if (this.guests.every((g) => g.state === "sauf")) this.mark("fin");
+      return;
+    }
+    const incident = this.incident(drill.incidentId);
+    if (incident?.status === "sur-place") this.mark("arrivee");
+    const arrived = drill.marks.arrivee;
+    const emptied = (SCRIPTED[drill.kind].clears ?? []).every((id) => this.swimmers[id] === 0);
+    if (arrived !== undefined && drill.t >= arrived + 8 && emptied) this.mark("fin");
+  }
+
   private patch(id: string, change: Partial<Incident> & { note?: string }) {
     const { note, ...rest } = change;
     this.incidents = this.incidents.map((i) =>
@@ -504,7 +781,7 @@ export class Sim {
   }
 
   private move(w: LiveWorker, dt: number) {
-    if (w.def.absent) return;
+    if (w.off) return;
     let budget = w.speed * dt;
     while (budget > 0 && w.path.length > 0) {
       const next = w.path[0]!;
@@ -525,7 +802,13 @@ export class Sim {
       }
     }
     w.moving = w.path.length > 0;
-    if (w.moving || w.task?.kind === "respond" || w.task?.kind === "breach") return;
+    if (
+      w.moving ||
+      w.task?.kind === "respond" ||
+      w.task?.kind === "breach" ||
+      w.task?.kind === "leave"
+    )
+      return;
     if (this.onBreak(w)) return;
     w.wait -= dt;
     if (w.wait > 0) return;
@@ -556,9 +839,9 @@ export class Sim {
   private rules() {
     let changed = false;
     for (const w of this.workers) {
-      if (w.def.absent) continue;
+      if (w.off) continue;
       const zoneId = zoneAt(w);
-      const mission = w.task?.kind === "respond";
+      const mission = w.task?.kind === "respond" || w.task?.kind === "leave";
       const forbidden = zoneId !== null && !mission && !this.allowed(w).includes(zoneId);
       if (forbidden && w.breach !== zoneId && w.task?.kind !== "return") {
         w.breach = zoneId;
@@ -655,7 +938,7 @@ export class Sim {
 
   /** Swimmers come and go a little, so the numbers breathe. */
   private drift() {
-    if (this.night) return;
+    if (this.night || this.frozen) return;
     const base: Record<PoolId, [number, number]> = {
       "grand-bassin": [52, 64],
       toboggans: [21, 29],
@@ -663,7 +946,7 @@ export class Sim {
       riviere: [27, 36],
     };
     for (const id of POOL_IDS) {
-      if (this.rand() > 0.25) continue;
+      if (this.targets[id] !== undefined || this.rand() > 0.25) continue;
       const [min, max] = base[id];
       const next = this.swimmers[id] + (this.rand() > 0.5 ? 1 : -1);
       this.swimmers[id] = Math.min(max, Math.max(min, next));
@@ -676,16 +959,17 @@ export class Sim {
       const swimmers = this.swimmers[zoneId];
       const ratio = zone.pool!.ratio;
       const guards = this.workers.filter(
-        (w) => w.def.job === "maitre-nageur" && !w.def.absent && zoneAt(w) === zoneId,
+        (w) => w.def.job === "maitre-nageur" && !w.off && zoneAt(w) === zoneId,
       ).length;
       const needed = Math.ceil(swimmers / ratio);
-      const state = this.night
-        ? "ferme"
-        : guards === 0
-          ? "vide"
-          : guards < needed
-            ? "manque"
-            : "ok";
+      const state =
+        this.night || swimmers === 0
+          ? "ferme"
+          : guards === 0
+            ? "vide"
+            : guards < needed
+              ? "manque"
+              : "ok";
       return { zoneId, swimmers, guards, needed, ratio, state };
     });
   }
@@ -719,15 +1003,23 @@ export class Sim {
       }
     }
     for (const c of coverage) {
-      if (c.state !== "manque") continue;
+      if (c.state !== "manque" && c.state !== "vide") continue;
+      // An open alert already asks for someone here.
+      if (
+        this.incidents.some(
+          (i) => i.kind === "couverture" && i.zoneId === c.zoneId && i.status !== "close",
+        )
+      )
+        continue;
       const zone = ZONES[c.zoneId];
       const coming = this.workers.some(
-        (w) => w.def.job === "maitre-nageur" && w.post === c.zoneId && zoneAt(w) !== c.zoneId,
+        (w) =>
+          w.def.job === "maitre-nageur" && !w.off && w.post === c.zoneId && zoneAt(w) !== c.zoneId,
       );
       if (coming) continue;
       const spare = this.workers
         .filter((w) => {
-          if (w.def.job !== "maitre-nageur" || w.task || w.breach || w.post === c.zoneId)
+          if (w.def.job !== "maitre-nageur" || w.off || w.task || w.breach || w.post === c.zoneId)
             return false;
           const own = coverage.find((o) => o.zoneId === w.post);
           return !own || own.guards > own.needed;
@@ -741,7 +1033,7 @@ export class Sim {
       out.push({
         id: `renfort-${c.zoneId}`,
         title: `Envoyer ${spare.def.name} ${zone.toName}`,
-        why: `${c.swimmers} baigneurs pour ${c.guards} maître-nageur. Il en faut ${c.needed} avec votre règle d’un pour ${c.ratio}.`,
+        why: `${c.swimmers} baigneurs pour ${c.guards} maître${c.guards > 1 ? "s" : ""}-nageur${c.guards > 1 ? "s" : ""}. Il en faut ${c.needed} avec votre règle d’un pour ${c.ratio}.`,
         action: "Envoyer",
         severity: "urgent",
         run: { kind: "cover", workerId: spare.def.id, zoneId: c.zoneId },
@@ -753,7 +1045,7 @@ export class Sim {
   }
 
   private status(w: LiveWorker): WorkerStatus {
-    if (w.def.absent) return "absent";
+    if (w.off) return "absent";
     if (w.breach) return "hors-zone";
     if (w.task?.kind === "respond") return "en-mission";
     if (this.onBreak(w)) return "pause";
@@ -774,7 +1066,7 @@ export class Sim {
           name: w.def.name,
           title: w.def.title,
           status: this.status(w),
-          zoneId: w.def.absent ? null : w.zoneId,
+          zoneId: w.off ? null : w.zoneId,
           post: w.post,
           allowed: this.allowed(w),
           segments: w.segments.map((s) => ({ ...s })),
@@ -785,7 +1077,17 @@ export class Sim {
       incidents: this.incidents,
       coverage,
       suggestions: this.suggestions(coverage),
-      visitors: POOL_IDS.reduce((n, id) => n + this.swimmers[id], 0) + (this.night ? 0 : 63),
+      visitors:
+        POOL_IDS.reduce((n, id) => n + this.swimmers[id], 0) + (this.night ? 0 : DRY_VISITORS),
+      drill: this.drill ? { ...this.drill, marks: { ...this.drill.marks } } : null,
+      evacuation:
+        this.guests.length === 0
+          ? null
+          : {
+              inside: this.guests.filter((g) => g.state === "dedans").length,
+              walking: this.guests.filter((g) => g.state === "dehors").length,
+              safe: this.guests.filter((g) => g.state === "sauf").length,
+            },
     };
   }
 
@@ -794,6 +1096,14 @@ export class Sim {
     this.snapshot = this.build();
     for (const l of this.listeners) l();
   }
+}
+
+/** How long a drill takes, computed by playing it at full speed out of sight. */
+export function drillTimes(kind: DrillKind, ai: boolean): Drill["marks"] {
+  const s = new Sim();
+  s.startDrill(kind, ai);
+  for (let i = 0; i < 12_000 && s.drill?.marks.fin === undefined; i++) s.step(0.1);
+  return s.drill?.marks ?? {};
 }
 
 /** One simulation per browser tab: it survives moving between pages. */

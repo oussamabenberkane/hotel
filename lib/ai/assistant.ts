@@ -1,4 +1,5 @@
 import { CLEANING, COMPLAINTS, FORECAST, MACHINES, PRICE_ADVICE, SPENDING_ALERTS } from "./advice";
+import { formatDA } from "@/lib/format";
 import { firstName, formatClock, type Snapshot, type WorkerView } from "./engine";
 import { PAST, statusLabel } from "./incidents";
 import { ZONES, ZONE_LIST } from "./site-plan";
@@ -21,7 +22,7 @@ export const QUESTIONS = [
   "Que dois-je régler en premier ?",
   "Combien de visiteurs samedi ?",
   "Quelles chambres nettoyer d’abord ?",
-  "Quels prix changer cette semaine ?",
+  "Pourquoi changer le prix des billets ?",
 ] as const;
 
 const plain = (s: string) =>
@@ -164,14 +165,16 @@ export function answer(question: string, s: Snapshot): Reply {
       link: { href: "/admin/ia/conseils?sujet=menage", label: "Voir l’ordre complet" },
     };
   }
-  if (has(q, "prix", "tarif", "revenu", "argent")) {
+  if (has(q, "prix", "tarif", "revenu", "argent", "billet")) {
+    const tickets = has(q, "billet", "parc", "entree");
+    const list = PRICE_ADVICE.filter((p) => (tickets ? p.group === "billet" : true));
     return {
-      text: `${PRICE_ADVICE.length} changements de prix rapporteraient environ ${PRICE_ADVICE.reduce((n, p) => n + p.gain, 0).toLocaleString("fr-FR")} DA cette semaine.`,
-      rows: PRICE_ADVICE.map((p) => ({
-        label: p.what,
-        value: `${p.from.toLocaleString("fr-FR")} → ${p.to.toLocaleString("fr-FR")} DA, ${p.when.toLowerCase()}`,
+      text: `${list.length} changements de prix rapporteraient environ ${formatDA(list.reduce((n, p) => n + p.gain, 0))} cette semaine. Voici la raison principale de chacun.`,
+      rows: list.map((p) => ({
+        label: `${p.what}, ${p.when.toLowerCase()}`,
+        value: `${formatDA(p.from)} → ${formatDA(p.to)}. ${p.reasons[0]}`,
       })),
-      link: { href: "/admin/ia/conseils", label: "Voir les conseils" },
+      link: { href: "/admin/ia/conseils", label: "Voir toutes les raisons" },
     };
   }
   if (has(q, "depense", "facture", "fuite", "cout")) {

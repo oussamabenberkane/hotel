@@ -2,13 +2,20 @@
 
 import { useState } from "react";
 import { PARK_URL } from "@/content/site";
-import { sim, type Coverage } from "@/lib/ai/engine";
+import { sim } from "@/lib/ai/engine";
 import { severityRank } from "@/lib/ai/incidents";
 import { ZONES } from "@/lib/ai/site-plan";
-import { ExternalIcon, UserIcon } from "../icons";
+import { ExternalIcon } from "../icons";
 import { PageHeader, Panel, StatusBadge } from "../ui";
 import { IncidentDetail } from "./IncidentDetail";
-import { DemoDay, SeverityBadge, Suggestions, workerStatusLabel, workerStatusTone } from "./parts";
+import {
+  DemoDay,
+  PoolRow,
+  SeverityBadge,
+  Suggestions,
+  workerStatusLabel,
+  workerStatusTone,
+} from "./parts";
 import type { ViewSide } from "./scene";
 import { SiteView } from "./SiteView";
 import { setAiUi, togglePresenter, useAiUi } from "./ui-state";
@@ -215,50 +222,5 @@ export function LiveCentre() {
         </div>
       </div>
     </>
-  );
-}
-
-function PoolRow({ c }: { c: Coverage }) {
-  const missing = Math.max(0, c.needed - c.guards);
-  const tone =
-    c.state === "ok"
-      ? "green"
-      : c.state === "vide"
-        ? "rose"
-        : c.state === "manque"
-          ? "amber"
-          : "slate";
-  const word =
-    c.state === "ok"
-      ? "Bien couvert"
-      : c.state === "vide"
-        ? "Sans surveillance"
-        : c.state === "manque"
-          ? "À renforcer"
-          : "Fermé";
-  return (
-    <li className="flex items-center justify-between gap-4">
-      <div>
-        <p className="text-accent-800 font-semibold">{ZONES[c.zoneId].name}</p>
-        <p className="text-ink-muted text-sm">
-          {c.swimmers} baigneurs, {c.guards} sur {Math.max(c.needed, c.guards)} maîtres-nageurs
-        </p>
-        <span className="mt-1 flex gap-0.5" aria-hidden="true">
-          {Array.from({ length: c.guards }, (_, i) => (
-            <UserIcon key={i} className="size-5 text-[#0a86ab]" />
-          ))}
-          {c.state === "ferme"
-            ? null
-            : Array.from({ length: missing }, (_, i) => (
-                <UserIcon
-                  key={`m${i}`}
-                  className="size-5 text-[#ff6b4a]"
-                  strokeDasharray="2.5 2.5"
-                />
-              ))}
-        </span>
-      </div>
-      <StatusBadge tone={tone}>{word}</StatusBadge>
-    </li>
   );
 }

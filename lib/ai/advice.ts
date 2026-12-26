@@ -98,42 +98,139 @@ export const STAFF_ROWS = [
 
 export type PriceAdvice = {
   id: string;
+  group: "chambre" | "billet";
   what: string;
   when: string;
   from: number;
   to: number;
+  /** Extra income expected, in DA. */
   gain: number;
-  why: string;
+  /** The facts that lead to the price, in the order they count. */
+  reasons: string[];
+  accept: string;
+  keep: string;
+  /** What the owner must know before accepting. */
+  note?: string;
 };
+
+/** Every figure below is invented, but each gain can be recomputed from its own sentences. */
 export const PRICE_ADVICE: readonly PriceAdvice[] = [
   {
+    id: "suite",
+    group: "chambre",
+    what: "Suite, à partir de 3 nuits",
+    when: "Du lundi 19 au jeudi 22",
+    from: 29000,
+    to: 25500,
+    gain: 204000,
+    reasons: [
+      "6 clients partent dimanche : 3 suites se libèrent en même temps.",
+      "Aucune demande reçue pour ces 4 nuits.",
+      "La semaine est calme, avec un hôtel rempli entre 80 et 88 %.",
+    ],
+    accept: "2 suites sur 3 louées pendant 4 nuits, soit 204 000 DA.",
+    keep: "Les 3 suites risquent de rester vides toute la semaine.",
+  },
+  {
     id: "vue-mer",
+    group: "chambre",
     what: "Chambre vue mer",
-    when: "Vendredi 23 et samedi 24",
+    when: "Nuits du vendredi 23 et du samedi 24",
     from: 16500,
     to: 18500,
     gain: 32000,
-    why: "Il reste 2 chambres sur 16 et les demandes continuent d’arriver.",
+    reasons: [
+      "16 clients partent vendredi matin : 8 chambres vue mer se libèrent.",
+      "11 demandes sont déjà arrivées pour ces 8 chambres.",
+      "Le week-end sera chaud, avec 34 puis 35 degrés, et l’hôtel presque complet.",
+    ],
+    accept: "Même si 3 demandes renoncent, les 8 chambres se louent 2 nuits à 2 000 DA de plus.",
+    keep: "Les 8 chambres se louent aussi, mais moins cher, et vous refusez 3 demandes.",
   },
   {
     id: "billet-mercredi",
+    group: "billet",
     what: "Billet adulte",
     when: "Mercredi 21",
     from: 1500,
     to: 1200,
     gain: 21000,
-    why: "Vent annoncé, parc rempli à 38 %. Un prix plus bas attire les familles de Melbou.",
+    reasons: [
+      "16 clients de l’hôtel partent mercredi matin : 16 entrées gratuites de moins, donc 16 places de plus à vendre.",
+      "Vent fort et 26 degrés : 94 visiteurs attendus pour 250 places.",
+      "Mercredi est le jour le plus calme de la semaine.",
+    ],
+    accept: "80 adultes au lieu de 50 : 96 000 DA au lieu de 75 000.",
+    keep: "156 places restent vides.",
   },
   {
-    id: "suite",
-    what: "Suite, à partir de 3 nuits",
-    when: "Du 19 au 22",
-    from: 29000,
-    to: 25500,
-    gain: 51000,
-    why: "Trois suites sont vides quatre nuits de suite.",
+    id: "billet-samedi",
+    group: "billet",
+    what: "Billet adulte",
+    when: "Samedi 24",
+    from: 1500,
+    to: 1800,
+    gain: 33000,
+    reasons: [
+      "L’hôtel est complet samedi : 90 de ses clients entrent gratuitement au parc.",
+      "Il reste donc 160 places à vendre, pour 172 visiteurs attendus.",
+      "35 degrés un samedi : les familles viendront même à ce prix.",
+    ],
+    accept: "110 adultes paient 300 DA de plus, et l’entrée reste fluide.",
+    keep: "12 visiteurs sont refusés à l’entrée après avoir fait la route.",
+  },
+  {
+    id: "billet-famille",
+    group: "billet",
+    what: "Billet famille (2 adultes + 2 enfants)",
+    when: "Lundi 19 et mardi 20",
+    from: 4500,
+    to: 3900,
+    gain: 28800,
+    reasons: [
+      "14 clients de l’hôtel partent lundi : autant d’entrées gratuites en moins.",
+      "92 places vides sont prévues lundi et 129 mardi.",
+      "En début de semaine, les familles choisissent surtout selon le prix.",
+    ],
+    accept: "42 familles au lieu de 30 sur les deux jours : 48 visiteurs de plus.",
+    keep: "221 places restent vides sur les deux jours.",
+  },
+  {
+    id: "billet-groupe",
+    group: "billet",
+    what: "Billet enfant en groupe, dès 20 enfants",
+    when: "Jeudi 22",
+    from: 1000,
+    to: 800,
+    gain: 48000,
+    reasons: [
+      "172 visiteurs attendus jeudi : il reste 78 places.",
+      "7 clients de l’hôtel partent ce matin-là, ce qui libère encore des places.",
+      "Ce sont les vacances : les colonies et les associations cherchent des sorties en semaine.",
+    ],
+    accept: "2 groupes de 30 enfants, soit 60 entrées à 800 DA.",
+    keep: "Ces groupes choisissent une autre sortie.",
+    note: "Prévoyez un maître-nageur de plus au bassin enfants ce jour-là.",
+  },
+  {
+    id: "billet-15h",
+    group: "billet",
+    what: "Billet adulte après 15 h",
+    when: "Du lundi 19 au jeudi 22",
+    from: 1500,
+    to: 900,
+    gain: 54000,
+    reasons: [
+      "Vers 15 h, 4 visiteurs sur 10 sont déjà partis : leurs places peuvent être revendues.",
+      "Le parc reste ouvert 4 heures de plus, jusqu’à 19 h.",
+      "Au prix plein, presque personne n’achète de billet après 15 h.",
+    ],
+    accept: "15 billets de plus par jour pendant 4 jours, soit 60 billets.",
+    keep: "Les places libérées l’après-midi restent vides.",
+    note: "Il faudra d’abord ajouter le choix de l’heure au formulaire de billets.",
   },
 ];
+export const TOTAL_GAIN = PRICE_ADVICE.reduce((n, p) => n + p.gain, 0);
 
 /** Hotel revenue per night in thousands of DA: with today's prices, then with the advice applied. */
 export const REVENUE: readonly { label: string; long: string; values: [number, number] }[] = [
@@ -142,9 +239,21 @@ export const REVENUE: readonly { label: string; long: string; values: [number, n
   { label: "Mar", long: "Mardi 20", values: [631, 682] },
   { label: "Mer", long: "Mercredi 21", values: [624, 675] },
   { label: "Jeu", long: "Jeudi 22", values: [698, 749] },
-  { label: "Ven", long: "Vendredi 23", values: [788, 820] },
-  { label: "Sam", long: "Samedi 24", values: [812, 844] },
+  { label: "Ven", long: "Vendredi 23", values: [788, 804] },
+  { label: "Sam", long: "Samedi 24", values: [812, 828] },
 ];
+
+/** The same for park tickets, per day. */
+export const TICKET_REVENUE: readonly { label: string; long: string; values: [number, number] }[] =
+  [
+    { label: "Dim", long: "Dimanche 18", values: [188, 188] },
+    { label: "Lun", long: "Lundi 19", values: [128, 156] },
+    { label: "Mar", long: "Mardi 20", values: [96, 124] },
+    { label: "Mer", long: "Mercredi 21", values: [92, 127] },
+    { label: "Jeu", long: "Jeudi 22", values: [139, 201] },
+    { label: "Ven", long: "Vendredi 23", values: [205, 205] },
+    { label: "Sam", long: "Samedi 24", values: [216, 249] },
+  ];
 
 export const SPENDING_ALERTS = [
   {

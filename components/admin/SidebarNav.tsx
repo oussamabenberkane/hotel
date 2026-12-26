@@ -15,6 +15,7 @@ import {
   HomeIcon,
   InboxIcon,
   LayersIcon,
+  PlayIcon,
   PlusIcon,
   SlidersIcon,
   TicketIcon,
@@ -38,6 +39,7 @@ const ICONS = {
   chat: ChatIcon,
   trend: TrendIcon,
   bulb: BulbIcon,
+  play: PlayIcon,
 } as const;
 
 export type NavCounts = { pendingReservations: number; pendingDayPasses: number };

@@ -24,7 +24,8 @@ There is one role, the **owner**, and one kind of login. Every action is checked
 | `/admin/ia/alertes`            | owner     | AI demo: alert history and detail                                                               |
 | `/admin/ia/assistant`          | owner     | AI demo: questions with prepared answers                                                        |
 | `/admin/ia/previsions`         | owner     | AI demo: seven-day visitors, occupancy and staff to plan                                        |
-| `/admin/ia/conseils`           | owner     | AI demo: prices, cleaning order, maintenance, guest reviews                                     |
+| `/admin/ia/conseils`           | owner     | AI demo: prices with their reasons, cleaning order, maintenance, guest reviews                  |
+| `/admin/ia/simulations`        | owner     | AI demo: play a danger with or without the AI, test the lifeguard team                          |
 | `/admin/acces-refuse`          | -         | Where a session without the right role lands                                                    |
 | any other `/admin/...`         | signed in | Staff 404 inside the shell                                                                      |
 
@@ -46,6 +47,7 @@ no AI model, no camera, no connection to the park app. Each screen says so. `AI_
   `lib/ai/assistant.ts` (keyword answers).
 - `components/admin/ai/scene.ts`: the plan, three.js. `components/admin/charts/`: the charts, WebGL 2 with an SVG fallback.
 - **Presenting**: press **Shift + P** on any page (or **Présenter** in « En direct ») to open the panel that triggers each event.
+- **Simulations** (`/admin/ia/simulations`): plays nine dangers from first sign to resolution with a timer, pause, replay and speed, with or without the AI, including the hotel evacuation. The second tab removes lifeguards or adds visitors. It has its own simulation, so the live view is not affected. The timing assumptions are in `DRILLS` (`lib/ai/incidents.ts`) and are examples, not measurements.
 
 ## Create the first owner
 

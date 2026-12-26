@@ -8,7 +8,7 @@ import { useSim } from "./useSim";
 
 /** One alert: what was seen, what to do, who can go, and what has happened since. */
 export function IncidentDetail({ incident }: { incident: Incident }) {
-  const { workers } = useSim();
+  const { workers, evacuation } = useSim();
   const responder = workers.find((w) => w.id === incident.responderId);
   const people = incident.status === "ouverte" ? sim.candidates(incident).slice(0, 3) : [];
   const closed = incident.status === "close";
@@ -34,6 +34,14 @@ export function IncidentDetail({ incident }: { incident: Incident }) {
           {incident.advice}
         </p>
       )}
+
+      {incident.kind === "evacuation" && evacuation && !closed ? (
+        <p className="mt-3 text-sm">
+          <span className="font-semibold">{evacuation.inside}</span> encore à l’intérieur,{" "}
+          <span className="font-semibold">{evacuation.walking}</span> en chemin,{" "}
+          <span className="font-semibold">{evacuation.safe}</span> en sécurité
+        </p>
+      ) : null}
 
       {people.length > 0 ? (
         <ul className="mt-3 grid gap-1.5" aria-label="Personnes qualifiées les plus proches">

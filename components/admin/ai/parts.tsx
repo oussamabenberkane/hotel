@@ -2,9 +2,17 @@
 
 import type { ReactNode } from "react";
 import type { Tone } from "@/lib/admin/labels";
-import { formatClock, type Suggestion, type WorkerStatus } from "@/lib/ai/engine";
+import {
+  formatClock,
+  sim,
+  type Coverage,
+  type Sim,
+  type Suggestion,
+  type WorkerStatus,
+} from "@/lib/ai/engine";
 import { severityLabel, severityTone, type Severity } from "@/lib/ai/incidents";
-import { sim } from "@/lib/ai/engine";
+import { ZONES } from "@/lib/ai/site-plan";
+import { UserIcon } from "../icons";
 import { StatusBadge } from "../ui";
 import { useSim } from "./useSim";
 import { setAiUi } from "./ui-state";
@@ -41,7 +49,16 @@ export function DemoDay() {
   );
 }
 
-export function Suggestions({ items, empty }: { items: readonly Suggestion[]; empty: ReactNode }) {
+export function Suggestions({
+  items,
+  empty,
+  source = sim,
+}: {
+  items: readonly Suggestion[];
+  empty: ReactNode;
+  /** The owner's live day by default; the staffing test passes its own simulation. */
+  source?: Sim;
+}) {
   if (items.length === 0) return <div className="text-ink-muted px-5 py-6 text-sm">{empty}</div>;
   return (
     <ul className="divide-y divide-[var(--a-line-soft)]">
@@ -55,7 +72,7 @@ export function Suggestions({ items, empty }: { items: readonly Suggestion[]; em
               className="a-btn a-btn-primary a-btn-sm"
               onClick={() => {
                 if (s.run.kind === "respond") setAiUi({ incidentId: s.run.incidentId });
-                sim.apply(s);
+                source.apply(s);
               }}
             >
               {s.action}
@@ -63,7 +80,7 @@ export function Suggestions({ items, empty }: { items: readonly Suggestion[]; em
             <button
               type="button"
               className="a-btn a-btn-quiet a-btn-sm"
-              onClick={() => sim.ignore(s.id)}
+              onClick={() => source.ignore(s.id)}
             >
               Ignorer
             </button>
@@ -71,5 +88,51 @@ export function Suggestions({ items, empty }: { items: readonly Suggestion[]; em
         </li>
       ))}
     </ul>
+  );
+}
+
+/** One pool: swimmers, lifeguards present and lifeguards missing. */
+export function PoolRow({ c }: { c: Coverage }) {
+  const missing = Math.max(0, c.needed - c.guards);
+  const tone =
+    c.state === "ok"
+      ? "green"
+      : c.state === "vide"
+        ? "rose"
+        : c.state === "manque"
+          ? "amber"
+          : "slate";
+  const word =
+    c.state === "ok"
+      ? "Bien couvert"
+      : c.state === "vide"
+        ? "Sans surveillance"
+        : c.state === "manque"
+          ? "À renforcer"
+          : "Fermé";
+  return (
+    <li className="flex items-center justify-between gap-4">
+      <div>
+        <p className="text-accent-800 font-semibold">{ZONES[c.zoneId].name}</p>
+        <p className="text-ink-muted text-sm">
+          {c.swimmers} baigneurs, {c.guards} sur {Math.max(c.needed, c.guards)} maîtres-nageurs
+        </p>
+        <span className="mt-1 flex gap-0.5" aria-hidden="true">
+          {Array.from({ length: c.guards }, (_, i) => (
+            <UserIcon key={i} className="size-5 text-[#0a86ab]" />
+          ))}
+          {c.state === "ferme"
+            ? null
+            : Array.from({ length: missing }, (_, i) => (
+                <UserIcon
+                  key={`m${i}`}
+                  className="size-5 text-[#ff6b4a]"
+                  strokeDasharray="2.5 2.5"
+                />
+              ))}
+        </span>
+      </div>
+      <StatusBadge tone={tone}>{word}</StatusBadge>
+    </li>
   );
 }

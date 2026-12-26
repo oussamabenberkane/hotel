@@ -1,8 +1,9 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import type { LiveWorker, Sim } from "@/lib/ai/engine";
-import type { Incident, IncidentKind } from "@/lib/ai/incidents";
+import type { Incident } from "@/lib/ai/incidents";
 import {
+  route,
   ZONE_LIST,
   ZONES,
   type PoolId,
@@ -94,6 +95,8 @@ const WATER_FRAGMENT = /* glsl */ `
   }
 `;
 
+const MAX_PEOPLE = 460;
+
 type Figure = { root: THREE.Object3D; height: number };
 type Prop = {
   group: THREE.Group;
@@ -123,6 +126,7 @@ export class SiteScene {
   private tints = new Map<ZoneId, THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>>();
   private goal: { position: THREE.Vector3; target: THREE.Vector3 } | null = null;
   private nightLevel = 0;
+  private stormLevel = 0;
   private width = 1;
   private height = 1;
   private frame = 0;
@@ -270,7 +274,7 @@ export class SiteScene {
   pick(x: number, y: number): string | null {
     let best: { id: string; d: number } | null = null;
     for (const w of this.sim.workers) {
-      if (w.def.absent) continue;
+      if (w.off) continue;
       const p = this.project(w.x, 1.6, w.z);
       const d = Math.hypot(p.x - x, p.y - y);
       if (d < 24 && (!best || d < best.d)) best = { id: w.def.id, d };
@@ -686,13 +690,13 @@ export class SiteScene {
     ringMesh.position.y = 0.46;
     const group = new THREE.Group();
     group.add(f.root, ringMesh);
-    group.visible = !w.def.absent;
+    group.visible = !w.off;
     this.scene.add(group);
     this.workers.set(w.def.id, { group, body: f.body, ring, ringMesh });
   }
 
   private buildVisitors() {
-    const max = 250;
+    const max = MAX_PEOPLE;
     this.bodies = new THREE.InstancedMesh(
       new THREE.CapsuleGeometry(0.3, 0.7, 4, 8),
       new THREE.MeshStandardMaterial({ roughness: 0.8 }),
@@ -716,6 +720,7 @@ export class SiteScene {
   }
 
   private placeVisitor(index: number, x: number, y: number, z: number) {
+    if (index >= MAX_PEOPLE) return;
     this.tmp.rotation.set(0, 0, 0);
     this.tmp.scale.setScalar(1);
     this.tmp.position.set(x, y, z);
@@ -744,7 +749,7 @@ export class SiteScene {
       }
     }
     for (let i = 0; i < this.sim.swimmers.riviere; i++) {
-      const a = t * 0.13 + (i / this.sim.swimmers.riviere) * Math.PI * 2 + hash(i) * 0.3;
+      const a = t * 0.13 + i * 2.39996;
       const lane = (hash(i + 3) - 0.5) * 2;
       this.placeVisitor(
         n++,
@@ -753,11 +758,13 @@ export class SiteScene {
         14.5 + Math.sin(a) * (5.6 + lane),
       );
     }
+    for (const g of this.sim.guests) this.placeVisitor(n++, g.x, 0.75, g.z);
     if (!this.sim.night) {
       // Dry visitors: the slide queue, the decks and the promenade.
       for (let i = 0; i < 14; i++)
         this.placeVisitor(n++, 52.6 + (i % 2) * 0.9, 0.75, -8 - i * 0.95 + 0.1 * Math.sin(t + i));
-      for (let i = 0; i < 22; i++) {
+      // Nobody strolls past a building on fire.
+      for (let i = 0; i < (this.sim.guests.length > 0 ? 0 : 22); i++) {
         const dir = i % 2 ? 1 : -1;
         const x =
           ((((hash(i + 40) * 110 + dir * t * (0.5 + hash(i) * 0.6)) % 110) + 110) % 110) - 55;
@@ -775,7 +782,7 @@ export class SiteScene {
         this.placeVisitor(n++, x, 0.75, z);
       }
     }
-    this.bodies.count = this.heads.count = n;
+    this.bodies.count = this.heads.count = Math.min(n, MAX_PEOPLE);
     this.bodies.instanceMatrix.needsUpdate = true;
     this.heads.instanceMatrix.needsUpdate = true;
   }
@@ -785,7 +792,7 @@ export class SiteScene {
     for (const w of this.sim.workers) {
       const mesh = this.workers.get(w.def.id);
       if (!mesh) continue;
-      mesh.group.visible = !w.def.absent;
+      mesh.group.visible = !w.off;
       mesh.group.position.set(
         w.x,
         w.moving && !this.still ? Math.abs(Math.sin(t * 8)) * 0.12 : 0,
@@ -801,10 +808,13 @@ export class SiteScene {
       const pulse = this.still ? 0 : Math.sin(t * 5) * 0.18;
       mesh.ringMesh.scale.setScalar(chosen || alert ? 1.5 + pulse : 1);
     }
+    const flagged = selected ? [] : this.sim.flaggedZones();
     for (const [id, tint] of this.tints) {
       const zone = ZONES[id];
       if (!selected) {
-        tint.visible = false;
+        tint.visible = flagged.includes(id);
+        tint.material.color.set(C.coral);
+        tint.material.opacity = 0.3;
         continue;
       }
       const ok = selected.def.allowed.includes(id) || selected.granted.includes(id);
@@ -837,9 +847,62 @@ export class SiteScene {
       });
   }
 
-  private makeProp(kind: IncidentKind): Prop {
+  /** Dots along a path, given in site coordinates; `show` reveals a share of them. */
+  private trail(parent: THREE.Group, points: Vec[], origin: Vec, color: string) {
+    const dots: Vec[] = [];
+    let carry = 0;
+    for (let i = 1; i < points.length; i++) {
+      const a = points[i - 1]!;
+      const b = points[i]!;
+      const length = Math.hypot(b.x - a.x, b.z - a.z);
+      let d = carry;
+      for (; d < length; d += 1.3) {
+        dots.push({ x: a.x + ((b.x - a.x) * d) / length, z: a.z + ((b.z - a.z) * d) / length });
+      }
+      carry = d - length;
+    }
+    const mesh = new THREE.InstancedMesh(
+      new THREE.CylinderGeometry(0.34, 0.34, 0.1, 14),
+      new THREE.MeshBasicMaterial({ color }),
+      Math.max(1, dots.length),
+    );
+    this.tmp.rotation.set(0, 0, 0);
+    this.tmp.scale.setScalar(1);
+    dots.forEach((p, i) => {
+      this.tmp.position.set(p.x - origin.x, 0.55, p.z - origin.z);
+      this.tmp.updateMatrix();
+      mesh.setMatrixAt(i, this.tmp.matrix);
+    });
+    mesh.frustumCulled = false;
+    mesh.count = 0;
+    parent.add(mesh);
+    return (share: number) => {
+      mesh.count = Math.round(THREE.MathUtils.clamp(share, 0, 1) * dots.length);
+    };
+  }
+
+  private cloud(parent: THREE.Group, count: number, color: string) {
+    return Array.from({ length: count }, (_, n) => {
+      const material = new THREE.MeshStandardMaterial({
+        color,
+        transparent: true,
+        opacity: 0,
+        roughness: 1,
+        depthWrite: false,
+      });
+      const mesh = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 2), material);
+      parent.add(mesh);
+      return { mesh, material, n };
+    });
+  }
+
+  private makeProp(incident: Incident): Prop {
+    const { kind, spot } = incident;
     const group = new THREE.Group();
-    const pulse = this.marker(group);
+    const signal = new THREE.Group();
+    group.add(signal);
+    const pulse = this.marker(signal);
+    let began: number | null = null;
     const figures: Figure[] = [];
     const add = (color: string, scale: number, x: number, z: number, y = 0.1) => {
       const f = this.figure(color, scale);
@@ -992,11 +1055,174 @@ export class SiteScene {
       group.add(holder);
       figures.push({ root: holder, height: 1.4 });
     }
+    if (kind === "fuite-chlore") {
+      const puffs = this.cloud(group, 26, "#c4cf3f");
+      const source = new THREE.Group();
+      group.add(source);
+      figures.push({ root: source, height: 3 });
+      act = (t) => {
+        const spread = Math.min(1, age(t) / 40);
+        for (const { mesh, material, n } of puffs) {
+          const a = n * 2.39996 + t * 0.08;
+          const r = Math.sqrt((n + 0.5) / puffs.length) * (1.2 + spread * 6.5);
+          mesh.position.set(
+            Math.cos(a) * r - spread * 4.5,
+            0.9 + (n % 3) * 0.35,
+            Math.sin(a) * r * 0.7,
+          );
+          mesh.scale.set(1.1 + spread, 0.55 + spread * 0.35, 1.1 + spread);
+          material.opacity = 0.42;
+        }
+      };
+    } else if (kind === "enfant-perdu") {
+      add("#ff7a1a", 0.66, 0, 0);
+      const start = { x: -5, z: 9 };
+      const pool = { x: 0, z: -6.5 };
+      const slides = { x: 42, z: -6.5 };
+      const reveal = this.trail(
+        group,
+        [
+          start,
+          ...route(start, "grand-bassin", pool),
+          ...route(pool, "toboggans", slides),
+          ...route(slides, "riviere", spot),
+        ],
+        spot,
+        C.amber,
+      );
+      act = (t) => {
+        const from = this.sim.drill ? (this.sim.drill.marks.repere ?? Infinity) : 0;
+        reveal(this.still && from === 0 ? 1 : (age(t) - from + 1) / 5);
+      };
+    } else if (kind === "malaise") {
+      const bed = new THREE.Mesh(
+        new THREE.BoxGeometry(1, 0.35, 2.4),
+        new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.9 }),
+      );
+      bed.position.y = 0.35;
+      group.add(bed);
+      const body = add("#e5573f", 0.9, 0, 1, 0.85);
+      body.rotation.x = -Math.PI / 2;
+      const gate = { x: -5, z: 9 };
+      const access = this.trail(
+        group,
+        [gate, ...route(gate, "grand-bassin", { x: 16.6, z: -13 })],
+        spot,
+        C.teal,
+      );
+      let shown = 0;
+      act = (_t, i) => {
+        if (i.status !== "ouverte") shown = Math.min(1, shown + (this.still ? 1 : 0.012));
+        access(shown);
+      };
+    } else if (kind === "orage") {
+      const clouds = this.cloud(group, 9, "#33444f");
+      clouds.forEach(({ mesh, n }) => {
+        mesh.position.set(-42 + n * 10, 15 + (n % 3) * 2, -42 - (n % 2) * 6);
+        mesh.scale.set(9, 3.2, 5);
+      });
+      const bolt = new THREE.Group();
+      const glow = new THREE.MeshBasicMaterial({ color: "#fff3b8" });
+      const line: [number, number][] = [
+        [0, 14],
+        [1.4, 10],
+        [0.2, 9],
+        [1.8, 5],
+        [0.6, 4],
+        [1.6, 0],
+      ];
+      for (let i = 1; i < line.length; i++) {
+        const [x0, y0] = line[i - 1]!;
+        const [x1, y1] = line[i]!;
+        const piece = new THREE.Mesh(
+          new THREE.BoxGeometry(0.4, Math.hypot(x1 - x0, y1 - y0), 0.4),
+          glow,
+        );
+        piece.position.set((x0 + x1) / 2, (y0 + y1) / 2, 0);
+        piece.rotation.z = Math.atan2(x0 - x1, y0 - y1) * -1;
+        bolt.add(piece);
+      }
+      group.add(bolt);
+      act = (t) => {
+        for (const { material } of clouds) material.opacity = Math.min(0.92, age(t) / 3);
+        // One soft strike every six seconds: never a strobe, and none with reduced motion.
+        const cycle = t % 6;
+        bolt.visible = !this.still && cycle < 0.22;
+        bolt.position.set(-30 + (Math.floor(t / 6) % 4) * 18, 0, -40);
+      };
+    } else if (kind === "evacuation") {
+      const at = (x: number, z: number, y = 0) => new THREE.Vector3(x - spot.x, y, z - spot.z);
+      const smoke = this.cloud(group, 44, "#566269");
+      const flames = Array.from({ length: 6 }, (_, n) => {
+        const flame = new THREE.Mesh(
+          new THREE.ConeGeometry(0.55, 1.9, 8),
+          new THREE.MeshBasicMaterial({ color: n % 2 ? "#ff8a1f" : "#ffc02e" }),
+        );
+        flame.position.set((n % 3) * 0.9 - 0.9, 1, Math.floor(n / 3) * 0.8 - 1.4);
+        group.add(flame);
+        return flame;
+      });
+      const green = new THREE.MeshBasicMaterial({ color: "#1fa463" });
+      for (const id of ["restaurant", "chambres", "reception", "spa"] as const) {
+        const { door } = ZONES[id];
+        const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.95, 2, 3), green);
+        arrow.rotation.x = door.z < 0 ? Math.PI / 2 : -Math.PI / 2;
+        arrow.position.copy(at(door.x, door.z < 0 ? -2.2 : 2.2, 0.7));
+        group.add(arrow);
+      }
+      const red = new THREE.MeshBasicMaterial({ color: "#d02a1c" });
+      for (const turn of [-1, 1]) {
+        const bar = new THREE.Mesh(new THREE.BoxGeometry(0.5, 3.4, 0.5), red);
+        bar.rotation.x = (turn * Math.PI) / 4;
+        bar.position.copy(at(-16.9, -10, 3));
+        group.add(bar);
+      }
+      const lawn = new THREE.Mesh(
+        new THREE.PlaneGeometry(41, 6),
+        new THREE.MeshBasicMaterial({
+          color: "#1fa463",
+          transparent: true,
+          opacity: 0.28,
+          depthWrite: false,
+        }),
+      );
+      lawn.rotation.x = -Math.PI / 2;
+      lawn.position.copy(at(-36.5, 23.8, 0.3));
+      group.add(lawn);
+      const source = new THREE.Group();
+      group.add(source);
+      figures.push({ root: source, height: 4 });
+      act = (t) => {
+        const spread = Math.min(1, age(t) / 90);
+        flames.forEach((f, n) =>
+          f.scale.setScalar(0.8 + (this.still ? 0.2 : Math.sin(t * 9 + n * 2) * 0.22)),
+        );
+        for (const { mesh, material, n } of smoke) {
+          const p = (t * 0.12 + n / smoke.length) % 1;
+          const a = n * 2.39996;
+          const r = Math.sqrt((n % 11) / 11) * (1 + spread * 7);
+          // From the kitchen towards the restaurant, then up through the open roof of the model.
+          mesh.position.set(
+            Math.cos(a) * r + spread * 2.5,
+            1 + p * 9,
+            Math.sin(a) * r * 0.8 + spread * 5,
+          );
+          mesh.scale.setScalar(0.7 + p * 1.7 + spread * 0.6);
+          material.opacity = (1 - p) * (0.3 + spread * 0.25);
+        }
+      };
+    }
+    /** Seconds since the danger began, on the simulation's own clock during a drill. */
+    const age = (t: number) => this.sim.drill?.t ?? t - (began ?? t);
+
     this.scene.add(group);
     return {
       group,
       figures,
       update: (t, incident) => {
+        began ??= t;
+        // In a drill the marker appears only once someone (or the AI) has seen the danger.
+        signal.visible = this.seen();
         group.position.x = incident.spot.x;
         group.position.z = incident.spot.z;
         pulse(t);
@@ -1005,13 +1231,17 @@ export class SiteScene {
     };
   }
 
+  private seen(): boolean {
+    return !this.sim.drill || this.sim.drill.marks.repere !== undefined;
+  }
+
   private updateIncidents(t: number) {
     const open = new Set<string>();
     for (const incident of this.sim.incidents) {
       if (incident.status === "close" || incident.kind === "absence") continue;
       open.add(incident.id);
       let prop = this.props.get(incident.id);
-      if (!prop) this.props.set(incident.id, (prop = this.makeProp(incident.kind)));
+      if (!prop) this.props.set(incident.id, (prop = this.makeProp(incident)));
       const subject =
         incident.kind === "hors-zone" ? this.sim.worker(incident.subjectId ?? "") : undefined;
       prop.update(t, subject ? { ...incident, spot: { x: subject.x, z: subject.z } } : incident);
@@ -1020,7 +1250,9 @@ export class SiteScene {
       if (open.has(id)) continue;
       this.scene.remove(prop.group);
       prop.group.traverse((o) => {
-        if (o instanceof THREE.Mesh) o.geometry.dispose();
+        if (!(o instanceof THREE.Mesh)) return;
+        o.geometry.dispose();
+        for (const m of Array.isArray(o.material) ? o.material : [o.material]) m.dispose();
       });
       this.props.delete(id);
     }
@@ -1102,7 +1334,7 @@ export class SiteScene {
       if (x1 < 4 || y1 < 4 || x0 > box.w - 4 || y0 > box.h - 4) return;
       tracked.push({ id, label, tone, x: x0, y: y0, w: x1 - x0, h: y1 - y0 });
     };
-    const prop = this.props.get(incident.id);
+    const prop = this.seen() ? this.props.get(incident.id) : undefined;
     prop?.figures.forEach((f, n) =>
       frame(
         `f${n}`,
@@ -1114,7 +1346,7 @@ export class SiteScene {
     );
     for (const w of this.sim.workers) {
       const mesh = this.workers.get(w.def.id);
-      if (!mesh || w.def.absent || Math.hypot(w.x - at.x, w.z - at.z) > 9) continue;
+      if (!mesh || w.off || Math.hypot(w.x - at.x, w.z - at.z) > 9) continue;
       frame(w.def.id, w.def.name.split(" ")[0]!, w.breach ? "alert" : "staff", mesh.group, 2.9);
     }
     this.onTracked(tracked);
@@ -1134,7 +1366,9 @@ export class SiteScene {
     this.controls.update();
 
     this.nightLevel += ((this.sim.night ? 1 : 0) - this.nightLevel) * (this.still ? 1 : 0.04);
-    const n = this.nightLevel;
+    const storm = this.sim.incidents.some((i) => i.kind === "orage" && i.status !== "close");
+    this.stormLevel += ((storm ? 0.5 : 0) - this.stormLevel) * (this.still ? 1 : 0.02);
+    const n = Math.max(this.nightLevel, this.stormLevel);
     this.hemi.intensity = THREE.MathUtils.lerp(2.1, 0.42, n);
     this.sun.intensity = THREE.MathUtils.lerp(2.3, 0.25, n);
     (this.scene.background as THREE.Color).copy(this.dayColor).lerp(this.nightColor, n);
